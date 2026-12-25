@@ -1,0 +1,46 @@
+# unreal
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Dist/
+Build/**/FileOpenOrder/
+.vs/
+.idea/
+.vscode/
+*.sln
+*.slnx
+*.suo
+*.user
+.DS_Store
+Thumbs.db
+
+# python, blender leftovers
+__pycache__/
+*.pyc
+*.blend1
+*.log
+
+# big things the art scripts make again
+Art/previews/
+Art/smoke/
+Art/fire/
+Art/mock/
+Art/backup_*/
+Art/fonts_try/
+Art/fonts/try/
+Art/icons_try/
+Art/dl_horse/*.html
+Art/hero/src_anim/
+Art/hero/*.npy
+Art/hero/sk_*.npz
+Art/map/dl/
+Art/map/blend/
+Art/map/fbx/
+Art/map/shots/
+Art/map/snd/
+Art/map/*.md
+Art/map/*.npy
+Art/map/*.npz
+Art/map/plan_raw.png
+Art/scripts/_*

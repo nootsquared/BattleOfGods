@@ -1,0 +1,8 @@
+*.uasset binary
+*.umap binary
+*.fbx binary
+*.blend binary
+*.wav binary
+*.npz binary
+*.sh text eol=lf
+*.command text eol=lf

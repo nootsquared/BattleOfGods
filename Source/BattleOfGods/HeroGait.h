@@ -1,0 +1,38 @@
+// Measured from the clips (Art/scripts/ue_gait.py): steps cycles in the clip, where the left foot peaks, centimetres per cycle
+#pragma once
+struct FGait { float Cycles, Phase, Stride; };
+static const FGait GGait[32] = {
+	{ 2.f, -0.417f, 225.0f },
+	{ 2.f, -0.417f, 224.9f },
+	{ 2.f, 0.059f, 230.0f },
+	{ 3.f, -0.128f, 214.0f },
+	{ 3.f, -0.128f, 214.3f },
+	{ 3.f, -0.128f, 214.0f },
+	{ 2.f, -0.222f, 230.3f },
+	{ 2.f, -0.417f, 224.9f },
+	{ 3.f, -0.487f, 353.1f },
+	{ 3.f, -0.487f, 353.6f },
+	{ 3.f, 0.042f, 346.4f },
+	{ 3.f, -0.105f, 299.8f },
+	{ 3.f, -0.104f, 299.8f },
+	{ 3.f, -0.105f, 299.8f },
+	{ 3.f, 0.386f, 306.7f },
+	{ 3.f, -0.487f, 353.6f },
+	// aiming set: walk x8, jog x8
+	{ 2.f, 0.382f, 231.1f },
+	{ 2.f, 0.382f, 231.9f },
+	{ 3.f, 0.062f, 186.7f },
+	{ 3.f, 0.380f, 178.2f },
+	{ 3.f, 0.380f, 176.7f },
+	{ 3.f, 0.380f, 176.8f },
+	{ 3.f, -0.086f, 180.0f },
+	{ 2.f, 0.382f, 231.9f },
+	{ 2.f, -0.484f, 320.0f },
+	{ 2.f, 0.451f, 309.3f },
+	{ 2.f, 0.433f, 300.0f },
+	{ 2.f, 0.323f, 299.4f },
+	{ 2.f, 0.397f, 310.0f },
+	{ 2.f, 0.323f, 299.4f },
+	{ 2.f, 0.012f, 310.0f },
+	{ 2.f, 0.451f, 309.3f },
+};

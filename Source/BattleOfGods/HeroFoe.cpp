@@ -1,0 +1,202 @@
+#include "HeroFoe.h"
+#include "HeroRules.h"
+#include "HeroMap.h"
+#include "HeroCape.h"
+#include "HeroCast.h"
+#include "HeroHUD.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
+
+const TCHAR* AHeroFoe::Name(int32 Side, int32 i) { static const TCHAR* N[2][5] = { { TEXT("Iris"), TEXT("Ajax"), TEXT("Leto"), TEXT("Dion"), TEXT("Evander") }, { TEXT("Talos"), TEXT("Nyx"), TEXT("Kyros"), TEXT("Thea"), TEXT("Orion") } }; return N[Side ? 1 : 0][FMath::Clamp(i, 0, 4)]; }
+
+namespace
+{
+	// how each one is used: how close, how far, and how much he likes to use it when nothing special is going on
+	struct FUse { float Near, Far, Like; };
+	FUse UseOf(int32 C)
+	{
+		switch (C) { case CSnap: return { 0, 1100, .55f }; case CQuake: return { 0, 820, .9f }; case CFist: return { 0, 1250, .85f }; case CIce: return { 0, 1500, .9f }; case CTether: return { 350, 1800, .7f }; case CChain: return { 0, 1600, .8f }; case CVolley: return { 500, 3400, .9f }; case CSeek: return { 400, 3400, .9f }; case CSteal: return { 150, 2000, .9f }; case CCage: return { 200, 2000, .5f }; case CFlip: return { 200, 2000, .7f }; case CStill: return { 300, 1500, .35f }; case CSmoke: return { 300, 1400, .30f }; case CFlame: return { 0, 1250, 1.f }; case CBlades: return { 200, 3600, .95f }; case CLash: return { 520, 1120, 1.15f }; case CRecall: return { 300, 3600, .95f }; case CThunder: return { 200, 1650, .9f }; case CChariot: return { 500, 3800, .9f }; case CSerpent: return { 500, 3600, .8f }; case CWave: return { 200, 2400, .9f }; case CBrand: return { 0, 2300, .85f }; case CHands: return { 200, 2500, .85f }; case CStar: return { 200, 1500, .85f }; case CStatue: return { 900, 9000, .8f }; case CHeaven: return { 900, 9000, .95f }; case CJudge: return { 500, 4200, .85f }; case CComet: return { 500, 6000, .85f }; default: return { 0, 0, 0 }; }
+	}
+	bool Heavy(int32 C) { return C == CVolley || C == CFist || C == CFlame || C == CChain || C == CSeek || C == CQuake || C == CIce || C == CLash || C == CChariot || C == CHands || C == CStatue || C == CStar || C == CSerpent || C == CWave; }
+	const int32 Kits[16][4] = { { CFlame, CWall, CRenew, CCage }, { CVolley, CMirror, CSteal, CSnap }, { CChain, CSanc, CIce, CLight }, { CFist, CBronze, CTether, CSteal }, { CSeek, CStill, CRenew, CQuake }, { CHeaven, CFlip, CRenew, CBronze }, { CFist, CMirror, CSmoke, CSteal }, { CChain, CWall, CSnap, CCry }, { CBlades, CSanc, CThunder, CRenew }, { CLash, CWall, CSteal, CCage }, { CRecall, CMirror, CIce, CBrand }, { CChariot, CTether, CRenew, CComet }, { CSerpent, CWall, CSteal, CSnap }, { CWave, CIce, CBronze, CRenew }, { CHands, CFlip, CMirror, CJudge }, { CStar, CCage, CSanc, CStatue } };
+	const float Late[4] = { .46f, .29f, .17f, .11f }, Sees[4] = { .45f, .78f, .95f, 1.f }, Off[4] = { 95.f, 48.f, 20.f, 9.f }, Slow[4] = { 1.7f, 1.15f, 1.f, .78f };
+}
+AHeroFoe::AHeroFoe() { bPuppet = true; Team = 1; AutoPossessAI = EAutoPossessAI::Disabled; GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); }
+void AHeroFoe::BeginPlay() { Super::BeginPlay(); if (!HasAuthority()) return; if (AHeroBrain* B = GetWorld()->SpawnActor<AHeroBrain>()) B->Possess(this); if (Cape && Team) Cape->Dye(FLinearColor(.07f, 2.6f, 7.f)); R.Initialize(int32(FPlatformTime::Cycles()) ^ int32(GetUniqueID())); }
+AHeroFoe* AHeroFoe::Put(AHeroCharacter* P, const FVector& At, float Yaw, int32 Sd, const TCHAR* Name)
+{
+	FVector A = At; if (A.Size2D() > 11300) { const double z = A.Z; A = A.GetSafeNormal2D()*11300.; A.Z = z; } const FTransform X(FRotator(0, Yaw, 0), A); AHeroFoe* F = P->GetWorld()->SpawnActorDeferred<AHeroFoe>(AHeroFoe::StaticClass(), X, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn); if (!F) return nullptr;
+	F->Team = uint8(Sd); F->Nick = Name; F->FinishSpawning(X); F->Home = A; F->HomeYaw = Yaw; return F;
+}
+void AHeroFoe::Dismiss(UWorld* W) { TArray<AActor*> Gone; for (TActorIterator<AHeroFoe> I(W); I; ++I) Gone.Add(*I); for (TActorIterator<AHeroBrain> I(W); I; ++I) Gone.Add(*I); for (AActor* A : Gone) A->Destroy(); }
+/** clears the arena and lets the next moment of play fill it again */
+void AHeroFoe::Deal(AHeroCharacter* P)
+{
+	if (!P || P->Net()) return; Dismiss(P->GetWorld());
+	P->bFoes = false; P->DemoFoe = nullptr; P->Downs = P->Outs = 0; P->Dealt = 0.f; if (AHeroState* St = AHeroState::Get(P)) St->Off(); if (P->bAway) { P->bAway = P->bWatch = false; P->GetCharacterMovement()->SetMovementMode(MOVE_Falling); P->SetActorLocation(P->Home, false, nullptr, ETeleportType::TeleportPhysics); P->bCam = false; }
+}
+void AHeroFoe::Fill(AHeroCharacter* P, bool bTest)
+{
+	FString D; if (bTest) { FParse::Value(FCommandLine::Get(), TEXT("HeroDemo="), D); if (D == TEXT("brawl") || D.StartsWith(TEXT("duel"))) bTest = false; else if (!(D.Len() == 3 && FChar::IsDigit(D[1])) && !(D.Len() == 5 && D[0] == 'x')) return; } const float Yw = bTest ? 12.f : P->GetControlRotation().Yaw; const FVector O = bTest ? FVector(-2500, 0, P->GetActorLocation().Z) : P->GetActorLocation(), F = FRotator(0, Yw, 0).Vector(), S(-F.Y, F.X, 0);
+	if (bTest)
+	{
+		const int32 Id = D[0] == 'x' ? (FCString::Atoi(*D.Mid(1, 2)) > CStill || FCString::Atoi(*D.Mid(3, 2)) > CStill ? int32(CWave) : int32(CStill)) : FCString::Atoi(*D.Mid(1)); static const float Ds[CastN] = { 1000, 700, 700, 1050, 900, 1000, 900, 1300, 2600, 2000, 1500, 2300, 800, 900, 700, 1300, 2100, 1100, 520, 700, 1000, 1000, 800, 1100, 1300, 1800, 1500, 1500, 900, 1000, 900, 1500, 1090, 1700, 1000, 2300, 1900, 1500, 1300, 1300, 1000, 2600 }; const float N0 = Id < CastN && (Id != CArrow || D[0] == 'g') ? Ds[Id] : 800.f;
+		for (int i = 0; i < 3; i++) if (AHeroFoe* X = Put(P, O + F*(i ? N0 + 330.f : N0) + S*(i == 1 ? -380. : i == 2 ? 400. : 0.), Yw + 180.f, i == 0 && (Id == CMend || Id == CLight) ? 0 : 1, TEXT("Dummy"))) { X->bStatue = X->bStill = true; if (!X->Team) { X->bHurtFriend = true; X->Health = 35.f; } X->bPaces = Id == CPrints || (Id == CStill && D[0] != 'x'); if (!i) P->DemoFoe = X; } return;
+	}
+	// both sides of the match, from its options
+	const FHeroRules& Ru = AHeroState::Of(P); const bool bWatch_ = Ru[RYou] == 1; const int32 Nm = Ru[RMates], Nf = Ru[RFoes], Most = FMath::Max(Nm + (bWatch_ ? 0 : 1), Nf); const float Z = P->GetActorLocation().Z;
+	for (int s = 0; s < 2; s++) for (int i = 0; i < (s ? Nf : Nm); i++) if (AHeroFoe* X = Enlist(P, s, i, AHeroState::Seat(s, s || bWatch_ ? i : i + 1, Most, Z))) if (s && !i) P->DemoFoe = X;
+	if (bWatch_) { P->bAway = true; P->WatchM = FVector(0, 0, Z); P->WatchA = 90.f; }
+}
+AHeroFoe* AHeroFoe::Enlist(AHeroCharacter* P, int32 s, int32 i, const FVector& At)
+{
+	const FHeroRules& Ru = AHeroState::Of(P); AHeroFoe* X = Put(P, At, s ? 180.f : 0.f, s, Name(s, i)); if (!X) return nullptr; X->Skill = FMath::Clamp(Ru[s ? RFoeSkill : RMateSkill], 0, 3); if (Ru[RUltStart] && Ru[RUlt]) X->Ult = 1.f;
+	// standing still: one plain, one behind his shield, one who paces, and a hurt friend to practise heals on
+	if (Ru.Still()) { X->bStatue = X->bStill = true; X->bAlwaysGuard = s && i%3 == 1; X->bPaces = s && i%3 == 2; if (!s) { X->bHurtFriend = true; X->Health = 35.f; } } else X->Learn(); return X;
+}
+void AHeroFoe::Learn()
+{
+	static int32 Deal_ = -1; if (Deal_ < 0) { Deal_ = R.RandRange(0, 15); FParse::Value(FCommandLine::Get(), TEXT("Kit="), Deal_); } else Deal_ = (Deal_ + 1 + R.RandRange(0, 4))%16; for (int i = 0; i < 4; i++) { Kit[i] = Kits[Deal_][i]; Cool[i] = 1.f + i*.8f; } const FHeroRules& Rl = Ru(); int32 Pals = 0; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) Pals += I->Team == Team && !I->bAway; if (Pals > 1) for (int i = 0; i < 4; i++) if (Kit[i] == CRenew && R.FRand() < .5f) Kit[i] = CMend;
+	// what the match leaves out he swaps for something it allows
+	for (int i = 0; i < 4; i++) if (Rl.Bans(Kit[i])) { Kit[i] = -1; const int32 a = R.RandRange(0, 63); for (int j = 0; j < 64 && Kit[i] < 0; j++) { const int32 c = Kits[(a + j)%64/4][(a + j)%4]; bool bHas = false; for (int32 k : Kit) bHas |= k == c; if (!bHas && !Rl.Bans(c)) Kit[i] = c; } }
+	Fair = Kit[0] == CFlame || Kit[0] == CFist ? 900.f : Kit[0] == CLash ? 1000.f : Kit[0] == CChain || Kit[0] == CStar ? 1100.f : 1500.f;
+}
+bool AHeroFoe::Use(int32 C, float Miss)
+{
+	const int32 i = Has(C); if (i < 0 || Act >= 0 || !Able()) return false; bGuard = false; if (!Invoke(C)) return false; Cool[i] = AHeroHUD::Wait(C)*Slow[Skill]*Ru().Wait()*R.FRandRange(1.f, 1.2f); NextSpell = T + R.FRandRange(1.3f, 2.6f)*Slow[Skill]*FMath::Clamp(FMath::Sqrt(Ru().Wait()), .35f, 1.2f); if (Miss > 0) Sway = R.VRand()*Off[Skill]*Miss; Answers++; return true;
+}
+AHeroCharacter* AHeroFoe::Nearest()
+{
+	AHeroCharacter* B = nullptr; float Bs = 1e9f; if (Magic) for (AHeroCharacter* O : Magic->All) if (O && O->Team != Team && !O->bDown && !O->bAway && !O->bPosed && !O->bWait && (Net() || !O->bMenu)) { const float s = float(FVector::Dist2D(O->GetActorLocation(), GetActorLocation()))*(O == Foe ? .75f : 1.f)*(.6f + .4f*O->Health/100.f) + (FBarrow::bOn && FBarrow::Ray(GetActorLocation() + FVector(0, 0, 50), O->GetActorLocation() + FVector(0, 0, 40), nullptr, nullptr, nullptr, true) ? 9000.f : 0.f); if (s < Bs) { Bs = s; B = O; } } return B;
+}
+FVector AHeroFoe::Lead(float Sp) const { if (!Foe) return Last; const FVector P = Foe->GetActorLocation() + FVector(0, 0, 18); const float t = FMath::Min(.7f, float(FVector::Dist(P, GetActorLocation()))/Sp); FVector V = Foe->GetVelocity(); V.Z *= .4; return P + V*t*(Skill == 0 ? .35f : Skill == 1 ? .75f : 1.f); }
+
+/** what is coming at him, and the best answer he has to it, a moment later */
+void AHeroFoe::Answer(float Dt)
+{
+	const FVector P = GetActorLocation(); bool bBig = false; const int32 n = Magic->Coming(this, .75f, &bBig);
+	// the symbol over somebody's head
+	AHeroCharacter* W = nullptr; for (AHeroCharacter* O : Magic->All) if (O && O->Team != Team && O->Act >= 0 && O->ActGo < 0 && !O->bDown && FVector::Dist(O->GetActorLocation(), P) < (O->Act == CArrow ? 9000.f : 2600.f)) if (!W || Heavy(O->Act)) W = O;
+	const int32 Id = W ? W->Act : -1; if (Id < 0) SawAct = -1;
+	if (Id >= 0 && SawAct != Id)
+	{
+		SawAct = Id; if (R.FRand() < Sees[Skill])
+		{
+			const float Lt = Late[Skill]*R.FRandRange(.85f, 1.25f), Ds = float(FVector::Dist2D(W->GetActorLocation(), P)); const bool bAtMe = float(W->GetControlRotation().Vector()|(P - W->GetActorLocation()).GetSafeNormal()) > .82f; float Go = -1.f; const float Wd = FMath::Max(W->ActWind, Lt + .05f);
+			switch (Id)
+			{
+			case CQuake: if (Ds < 1150) { Go = Wd - .08f; HopAt = 9e9f; } break;                       // the floor: be somewhere else
+			case CCage: case CTether: case CFlip: if (bAtMe) Go = Wd - .02f; break;                      // a shield is no use: step out of the way as it leaves the hand
+			case CIce: case CJudge: if (bAtMe || Ds < 900) Go = Wd + .02f; break;
+			case CSnap: if (Ds < 900) Go = Wd - .16f; break;
+			case CRenew: case CMend: case CLight: NextSpell = FMath::Min(NextSpell, T + Lt); NextBolt = FMath::Min(NextBolt, T + Lt); break;       // he heals: this is the moment
+			case CBronze: NextBolt = T + 1.2f; break; case CThunder: case CWave: if (bAtMe || Ds < 1100) Go = Wd + (Id == CWave ? FMath::Clamp(Ds/1450.f - .15f, .05f, 1.2f) : -.04f); break; case CLash: if (bAtMe && Ds > 600 && Ds < 1250) Go = Wd + .10f; break; default: if (bAtMe && (Id < CSmoke || Id == CBlades || Id == CRecall || Id == CBrand)) { GuardFrom = T + FMath::Max(Lt, Wd - .22f); GuardTill = GuardFrom + (Id == CFlame ? 1.6f : Id == CHeaven || Id == CBlades ? 1.3f : .75f); } break;
+			}
+			if (Go >= 0) DodgeAt = T + FMath::Max(Lt, Go);
+			// a spell of his own for it, if he has one ready
+			if (bAtMe && Ds < 3200 && Act < 0 && (Id == CVolley || Id == CHeaven || Id == CSeek || Id == CSteal || Id == CComet || Id == CArrow || Id == CFist || Id == CFlame || Id == CChain || Id == CRecall || Id == CBlades || Id == CLash) && R.FRand() < .30f + .25f*Skill)
+			{
+				if (Id != CArrow && Id != CFlame && Has(CMirror) >= 0) SawBy = CMirror; else if (Has(CSanc) >= 0) SawBy = CSanc; else if (Ds > 500 && Has(CWall) >= 0) SawBy = CWall; else if ((Id == CVolley || Id == CSeek) && Has(CStill) >= 0) SawBy = CStill; else if (ShieldOut <= 0 && Has(CBronze) >= 0) SawBy = CBronze; else SawBy = -1; if (SawBy >= 0) { const float Dl = SawBy == CMirror ? FMath::Max(Lt, Wd - .20f) : Lt; NextSpell = 9e9f; PickAt = T + Dl; }
+			}
+		}
+	}
+	if (SawBy >= 0 && T > PickAt) { const int32 c = SawBy; SawBy = -1; NextSpell = T + .6f; if (Act < 0 && Use(c)) { GuardFrom = 9e9f; GuardTill = -1; } }
+	// shots already in the air
+	if (n > 0 && !bSawShots) { bSawShots = true; if (R.FRand() < Sees[Skill]) { if (ShieldOut <= 0 && ShieldHp > 24.f && Act < 0 && (bBig || R.FRand() < .55f)) { GuardFrom = FMath::Min(GuardFrom, T + Late[Skill]*.75f); GuardTill = FMath::Max(GuardTill, T + (bBig ? .95f : .60f)); } else if (bBig || ShieldOut > 0) DodgeAt = T + Late[Skill]*.7f; else { SideKey = R.FRand() < .5f ? -1 : 1; SideAt = T + .8f; } } } if (!n) bSawShots = false;
+	// the big ones he can see for a second or two: walk out from under, and dash only when it is nearly too late
+	{ float In = 0; FVector Aw; if (Magic->Doom(this, In, Aw) && (Skill || In < .7f)) { if (!bDoom) { bDoom = true; DoomSee = T + Late[Skill]*R.FRandRange(1.f, 2.2f); bBlind = R.FRand() > Sees[Skill]*1.05f; } if (T > DoomSee && !bBlind) { DoomWay = Aw; DoomT = T + .15f; if (In < .38f && (Act < 0 || ActEnd) && Able()) { GuardFrom = 9e9f; TryDash(Aw); } } } else bDoom = false; }
+	if (DodgeAt > 0 && T > DodgeAt) { DodgeAt = -1.f; if (HopAt > 1e8f) HopAt = T + 5.f; if (Act < 0 || ActEnd) { const FVector To = W ? (P - W->GetActorLocation()).GetSafeNormal2D() : -GetActorForwardVector(), Sd = FVector(-To.Y, To.X, 0)*(R.FRand() < .5f ? 1. : -1.); FVector Wy = (Sd + To*(Id == CQuake || Id == CSnap ? 1.6 : .35)).GetSafeNormal(); if ((P + Wy*600.).Size2D() > 11300) Wy = -P.GetSafeNormal2D(); GuardFrom = 9e9f; TryDash(Wy); } }
+}
+/** presses the keys that take him that way, wherever he looks */
+void AHeroFoe::Steer(const FVector& Way) { const FRotationMatrix Mx(FRotator(0, GetControlRotation().Yaw, 0)); const FVector D = Way.GetSafeNormal2D(); const float f = float(D|Mx.GetUnitAxis(EAxis::X)), r = float(D|Mx.GetUnitAxis(EAxis::Y)); for (const FKey& k : { EKeys::W, EKeys::S, EKeys::A, EKeys::D }) Held.Remove(k); if (FMath::Abs(f) > .38f) Held.Add(f > 0 ? EKeys::W : EKeys::S); if (FMath::Abs(r) > .38f) Held.Add(r > 0 ? EKeys::D : EKeys::A); }
+/** one step on the way there; true when he has arrived */
+bool AHeroFoe::Walk(const FVector& To, float Near)
+{
+	const FVector P = GetActorLocation(); bGoing = false; Block = -1; if (FVector::Dist2D(P, To) < Near && FMath::Abs(P.Z - To.Z - 92.) < 260.) { Corner.Reset(); return true; }
+	// stuck on something: hop, and look for another way
+	if (T > StuckT) { if (!WasAt.IsZero() && FVector::Dist2D(P, WasAt) < 60. && Corner.Num()) { JumpWant = Clock; Taste = R.RandRange(1, 9999); Corner.Reset(); } WasAt = P; StuckT = T + .9f; }
+	if (!Corner.Num() || At_ >= Corner.Num() || T > PathT || FVector::Dist2D(To, Goal) > 300.) { Goal = To; PathT = T + R.FRandRange(2.2f, 3.4f); At_ = 0; if (!FBarrow::Path(P, To, Corner, Leap, Taste)) { Corner.Reset(); Steer(To - P); return false; } }
+	while (At_ < Corner.Num() - 1 && FVector::Dist2D(P, Corner[At_]) < 75. && !Leap[At_ + 1]) At_++; if (At_ < Corner.Num() - 1 && Leap[At_ + 1] && FVector::Dist2D(P, Corner[At_]) < 60.) At_++; if (At_ >= Corner.Num()) return true;
+	const FVector N = Corner[At_]; Head = N; bGoing = true; if (Leap[At_] && !IsDashing()) { if (!GetCharacterMovement()->IsFalling()) { if (TryDash((N - P).GetSafeNormal2D())) { PathT = T + 1.f; return false; } if (DashWait[0] > .1f && DashWait[1] > .1f) return false; if (FVector::Dist2D(P, N) > 720.) return false; } }
+	{ int32 w = -1; float t = 0; if (FBarrow::Ray(P, P + (N - P).GetClampedToMaxSize(420.) + FVector(0, 0, 30), &t, nullptr, &w) && w >= 0) Block = w; } Steer(N - P); return false;
+}
+/** where he ought to be: at the statue his side cares about, or after somebody */
+FVector AHeroFoe::Plan(bool bSee, bool& bStay)
+{
+	bStay = false; const AHeroState* S = AHeroState::Get(this); const FVector P = GetActorLocation(); if (!S) return P; int32 Me = 0; for (AHeroCharacter* O : Magic->All) if (O && O->Team == Team && O != this && O->GetUniqueID() < GetUniqueID()) Me++;
+	if (RoundSeen != S->Round) { RoundSeen = S->Round; Taste = R.RandRange(1, 9999); Corner.Reset(); Post = FVector::ZeroVector; FRandomStream Q(S->Round*7919 + Team*31 + 5); const int32 a = Q.RandRange(0, 1); Site = Team == S->Atk ? (Me%5 == 4 ? 1 - a : a) : Me%2; Last = FVector::ZeroVector; LostAt = -99.f; }
+	if (!S->Rules.Wakes()) { if (T - LostAt < 6.f && !Last.IsZero()) return Last; if (Post.IsZero() || T > PostT || FVector::Dist2D(P, Post) < 250.) { PostT = T + 22.f; AHeroCharacter* B = nullptr; float Bd = 1e9f; for (AHeroCharacter* O : Magic->All) if (O && O->Team != Team && !O->bDown && !O->bAway) { const float d = float(FVector::Dist2D(O->GetActorLocation(), P)); if (d < Bd) { Bd = d; B = O; } } Post = FBarrow::Near((B ? B->GetActorLocation() : FVector::ZeroVector) + FVector(R.FRandRange(-900.f, 900.f), R.FRandRange(-900.f, 900.f), 0)); } return Post; }
+	const bool bAtk = Team == S->Atk; if (S->Risen >= 0) Site = S->Risen; else if (!bAtk) for (int i = 0; i < 2; i++) if (S->Woken[i] > .02f && i != Site && (S->Woken[i] > .25f || Me%2)) { Site = i; Post = FVector::ZeroVector; } const FVector St = FBarrow::Statue(Site);
+	// attackers wake it, defenders put it back; one of them has his hands on it while the others hold the ground round it
+	int32 First = 0; for (AHeroCharacter* O : Magic->All) if (O && O->Team == Team && O != this && !O->bDown && FVector::Dist2D(O->GetActorLocation(), St) < FVector::Dist2D(P, St) - 40.) First++; const bool bHands = First == 0 && (S->Risen < 0) == bAtk; if (bHands) { bStay = true; return St + (P - St).GetSafeNormal2D()*300.; }
+	if (Post.IsZero() || T > PostT || FVector::Dist2D(Post, St) > 1900.) { PostT = T + R.FRandRange(5.f, 11.f); for (int k = 0; k < 14; k++) { const float a = R.FRand()*6.283f, d = R.FRandRange(500.f, 1500.f); const FVector q = St + FVector(FMath::Cos(a)*d, FMath::Sin(a)*d, 0); if (FBarrow::Walk(q) && FMath::Abs(FBarrow::Ground(q) - St.Z) < 200.f) { Post = FBarrow::Near(q); break; } } } return Post.IsZero() ? St : Post;
+}
+void AHeroFoe::Think(float Dt)
+{
+	const FVector P = GetActorLocation(); for (float& c : Cool) c = FMath::Max(0.f, c - Dt); Foe = Nearest(); Answer(Dt); const bool bFree = Act < 0 && !IsDashing();
+	const bool bSee = Foe && (!Magic->Hidden(P + FVector(0, 0, 50), Foe->GetActorLocation() + FVector(0, 0, 40)) || Foe->Seen > 0); if (bSee) { Last = Foe->GetActorLocation(); LostAt = T; } const float Ds = float(FVector::Dist2D(Last, P));
+	// ---- where he looks: at you, a little off, never perfectly still
+	if (T > SwayAt) { SwayAt = T + R.FRandRange(.35f, .8f); SwayTo = R.VRand()*Off[Skill]; } Sway += (SwayTo - Sway)*(1.f - FMath::Exp(-5.f*Dt)); const FVector Eye = P + FVector(0, 0, 62), At = (Act == CSteal || Act == CVolley || Act < 0 ? Lead(Act == CSerpent ? 3600.f : Act == CVolley ? 2600.f : Act == CSteal ? 3100.f : 3600.f) : Foe ? Foe->GetActorLocation() : Last) + Sway; if (Foe || !Last.IsZero()) { AHeroCharacter* M = Act == CMend ? TetherWho : nullptr; Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), ((M ? M->GetActorLocation() : At) - Eye).Rotation(), Dt, 7.f + 4.f*Skill)); }
+	const bool bMap = FBarrow::bOn; bool bStay = false; FVector Go_ = FVector::ZeroVector; if (bMap) { Go_ = Plan(bSee, bStay); const AHeroState* S = AHeroState::Get(this); const bool bHurry = S && S->Rules.Wakes() && Team == S->Atk && S->Risen < 0 && S->Till > 0.f && S->Left() < 35.f; if (!bSee || !Foe || (bStay && Ds > 700) || (bHurry && Ds > 900))
+	{
+		const bool bThere = Walk(Go_, bStay ? 330.f : 170.f); const bool bBusyLook = bSee || T - LostAt < 1.6f; if (!bBusyLook && Act < 0) { FVector Lk = bThere ? FVector::ZeroVector : Head - P; if (bThere) { static const float Tn[4] = { 0.f, 95.f, 200.f, 290.f }; Lk = FRotator(0, Tn[int32(T*.55f + GetUniqueID())%4] + 40.f*FMath::Sin(T*.9f), 0).Vector(); } Lk.Z = 0; Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), (Lk.GetSafeNormal() + FVector(0, 0, .02)).Rotation(), Dt, 6.f)); }
+		if (Block >= 0 && Act < 0) { const FVector B = FBarrow::Mid(Block) + FVector(0, 0, 150); Controller->SetControlRotation((B - Eye).Rotation()); if (FVector::Dist2D(P, B) < 900. && Clock - CastAt >= Rest_ && GloveLock <= 0.f && Able()) Bolt(); }
+		if (!bThere && !bSee && bGoing && Corner.Num() > At_ + 2 && FVector::Dist2D(P, Head) > 1100. && DashWait[0] <= 0.f && DashWait[1] <= 0.f && R.FRand() < Dt*.5f && Health > 40.f) TryDash((Head - P).GetSafeNormal2D());
+		if (!bSee || !Foe) { if (Act < 0 && Health < 60.f && Able() && T > NextSpell && (Use(CRenew) || Use(CLight))) return; return; }
+	} }
+	if (!Foe) { if (T > SideAt) { SideAt = T + R.FRandRange(1.f, 2.f); SideKey = R.RandRange(-1, 1); } if (P.Size2D() > 9000) Held.Add(EKeys::W); return; }
+	const bool bOpen = Foe->Stun > .15f || Foe->Frozen > .2f || Foe->ShieldOut > .5f || Foe->Act == CRenew || Foe->Act == CLight || Foe->Act == CEye || Foe->Act == CBorrow || Foe->Held_ || Foe->GloveLock > .8f, bHurt = Health < 48.f, bBare = ShieldOut > 0.f;
+	// ---- where he stands
+	const bool bBurns = Magic->InZone(CFlame, P, -1, 40) || (Magic->InZone(CIce, P, Team, 0) && Skill), bAsh = Magic->InZone(CSmoke, P, Team, 0); float Want = Fair; if (bHurt || bBare || GloveLock > 1.f) Want = FMath::Max(Want, 1700.f); else if (bOpen) Want = FMath::Min(Want, 760.f);
+	if (T > SideAt) { SideAt = T + R.FRandRange(.55f, 1.7f); const int32 Old = SideKey; SideKey = R.FRand() < .12f ? 0 : R.FRand() < .5f ? -1 : 1; if (!Old && !SideKey) SideKey = 1; } if (P.Size2D() > 10600) { const FVector In = -P.GetSafeNormal2D(), Rt = FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::Y); SideKey = float(In|Rt) > 0 ? 1 : -1; }
+	if (T < DoomT) { const FRotationMatrix Mx(FRotator(0, GetControlRotation().Yaw, 0)); const float f = float(DoomWay|Mx.GetUnitAxis(EAxis::X)), r = float(DoomWay|Mx.GetUnitAxis(EAxis::Y)); if (FMath::Abs(f) > .35f) Held.Add(f > 0 ? EKeys::W : EKeys::S); if (FMath::Abs(r) > .35f) Held.Add(r > 0 ? EKeys::D : EKeys::A); if (Act < 0) return; }
+	// the ones that need his hands while they last
+	if (Act >= 0 && ActGo >= 0 && !ActEnd && Foe) { if (Act == CBlades && T > ClickAt && bSee) { ClickAt = T + R.FRandRange(.24f, .60f)*Slow[Skill]; if (Held_ == false && float(GetControlRotation().Vector()|(Foe->GetActorLocation() - Eye).GetSafeNormal()) > .97f) Magic->Click(this, bOpen && R.FRand() < .5f); } if (Act == CRecall && ActGo > .55f && T > ClickAt) { ClickAt = T + .2f; FVector Sp; if (Magic->SpearOf(this, Sp)) { const FVector c = Foe->GetActorLocation(), a = P, d = Sp - a; const float u = FMath::Clamp(float((c - a)|d)/FMath::Max(float(d.SizeSquared()), 1.f), 0.f, 1.f); if (float(FVector::Dist(a + d*u, c)) < 170.f || ActGo > 2.6f) Magic->Click(this, true); } } if (Act == CHeaven && ActGo > .50f && bSee && T > ClickAt) { ClickAt = T + .05f; const FVector d = Foe->GetActorLocation() - Eye; if (float(FVector::CrossProduct(GetControlRotation().Vector(), d).Size()) < 95.f && float(GetControlRotation().Vector()|d) > 0) Magic->Click(this, false); } if ((Act == CJudge && ActGo > .25f && T > ClickAt) || (Act == CComet && ActGo > .95f && T > ClickAt)) { ClickAt = T + .2f; Magic->Click(this, false); } if (Act == CSerpent && T > ClickAt) { ClickAt = T + .15f; FVector Sp; if (Magic->SpearOf(this, Sp) && FVector::Dist2D(Sp, Foe->GetActorLocation()) < 620) Magic->Click(this, false); } if (Act == CStar && ActGo > .8f && T > ClickAt) { ClickAt = T + .15f; FVector Sp; if (Magic->SpearOf(this, Sp) && (FVector::Dist(Sp, Foe->GetActorLocation()) < 330 || (FVector::Dist2D(Sp, Foe->GetActorLocation()) < 520 && ActGo > 2.f))) Magic->Click(this, true); } }
+	if (bMap && bGoing && (bStay || Held.Num())) bGoing = false; else { if (SideKey) Held.Add(SideKey > 0 ? EKeys::D : EKeys::A); if (!bSee || Ds > Want + 260.f || bAsh) Held.Add(EKeys::W); else if (Ds < Want - 260.f) Held.Add(EKeys::S); }
+	// never sideways over an edge
+	if (bMap && SideKey) { const FVector Rt = FRotationMatrix(FRotator(0, GetControlRotation().Yaw, 0)).GetUnitAxis(EAxis::Y)*double(SideKey); const FVector q = P + Rt*130.; if (FBarrow::Pit(q) || !FBarrow::Walk(P + Rt*80.)) { SideKey = -SideKey; SideAt = T + .7f; Held.Remove(EKeys::A); Held.Remove(EKeys::D); } }
+	if (bBurns && bFree) { Held.Add(EKeys::S); if (R.FRand() < Dt*2.5f) TryDash(FVector(-GetActorForwardVector().Y, GetActorForwardVector().X, 0)*(SideKey ? SideKey : 1)); }
+	if (bFree && Skill && bOpen && Ds > 1300 && Fair < 1000 && !bHurt && R.FRand() < Dt*1.6f) TryDash((Last - P).GetSafeNormal2D()); if (T > HopAt) { HopAt = T + R.FRandRange(3.5f, 9.f); JumpWant = Clock; }
+	// ---- the shield
+	const bool bG = T > GuardFrom && T < GuardTill && Act < 0 && ShieldOut <= 0; if (T > GuardTill && GuardTill > 0) { GuardTill = -1; GuardFrom = 9e9f; } if (bG) { Held.Add(EKeys::RightMouseButton); return; } if (!bFree || !Able() || BrokeT < .95f) return;
+	const float Aimed = float(GetControlRotation().Vector()|(Last + FVector(0, 0, 20) - Eye).GetSafeNormal());
+	// ---- the arrow, once he has earned it: from far enough away, at somebody he can see
+	if (Ult >= 1.f && Skill && bSee && Ds > 900 && Foe->Health > 22.f && T > UltAt && Aimed > .95f) { UltAt = T + .7f; if (R.FRand() < .5f && Invoke(CArrow)) { Ult = 0.f; Answers++; return; } }
+	// ---- his own spells, the urgent ones first
+	if (T > NextSpell && Clock - CastAt > .45f)
+	{
+		AHeroCharacter* Mt = nullptr; for (AHeroCharacter* O : Magic->All) if (O && O != this && O->Team == Team && !O->bDown && !O->bAway && O->Health < 62.f && FVector::Dist(O->GetActorLocation(), P) < 2300) Mt = O;
+		if (Mt && Has(CMend) >= 0) { Controller->SetControlRotation((Mt->GetActorLocation() - Eye).Rotation()); if (Use(CMend)) return; }
+		if (bHurt) { if (Ds > 420 && Has(CRenew) >= 0) { if (Has(CWall) >= 0 && Use(CWall)) { NextSpell = T + .1f; return; } if ((Ds > 900 || bOpen || Skill == 0 || !bSee) && Use(CRenew)) return; } if (Health < 65 && Use(CLight)) return; if (Ds < 1000 && Use(CSnap)) return; if (Ds > 500 && Use(CWall)) return; if (Use(CSanc)) return; if (Use(CBronze)) return; if (Has(CSmoke) >= 0 && Ds < 1400 && Use(CSmoke)) return; }
+		if (Mt && Use(CLight)) return; if (!bSee && T - LostAt > .8f) { if (Use(CCry) || Use(CEye)) return; }
+		if (Foe->IsGuarding() && Aimed > .9f) { if (Ds < 800 && Use(CFist)) return; if (Ds < 850 && Use(CQuake)) return; if (Ds < 1900 && (Use(CFlip) || Use(CTether, .3f) || Use(CCage, .3f))) return; }
+		float Best = R.FRand()*.45f; int32 Pick = -1; for (int i = 0; i < 4; i++) if (Cool[i] <= 0 && Kit[i] >= 0) { const FUse U = UseOf(Kit[i]); if (U.Like <= 0 || Ds < U.Near || Ds > U.Far || !bSee) continue; float s = U.Like*R.FRandRange(.5f, 1.1f); if (bOpen && Heavy(Kit[i])) s += .6f; if (Kit[i] == CSteal && Health < 80) s += .5f; if (Kit[i] == CIce && Foe->Frozen > 0) s = 0; if (Kit[i] == CSnap && Ds < 500) s += .4f; if (s > Best) { Best = s; Pick = Kit[i]; } }
+		if (Pick >= 0 && Aimed > .93f && Use(Pick, .6f)) return; if (Pick < 0) NextSpell = T + .3f;
+	}
+	// ---- the four blows, in runs, longer when it is going well
+	if (bSee && Ds < 4200 && T > NextBolt && GloveLock <= 0.f && Clock - CastAt >= Rest_ && Aimed > .975f)
+	{
+		if (Burst_ <= 0) Burst_ = R.RandRange(2, 4) + (bOpen ? 3 : 0) + Skill; Bolt(); if (--Burst_ <= 0) NextBolt = T + R.FRandRange(.5f, 1.5f)*Slow[Skill]; else NextBolt = T + Rest_ + .02f;
+	}
+}
+FString AHeroFoe::Doing() const { return FString::Printf(TEXT("%s hp %.0f sh %.0f/%.1f act %d used %d"), *Nick, Health, ShieldHp, ShieldOut, Act, Answers); }
+void AHeroFoe::Tick(float Dt)
+{
+	if (Far()) { Super::Tick(Dt); return; }        // a friend's machine only shows him
+	T += Dt; AHeroCharacter* P = ::Cast<AHeroCharacter>(UGameplayStatics::GetPlayerPawn(this, 0)); Held.Reset(); bAway = !Net() && P && P->bPosed;
+	if (P && Controller && !bAway && !bDown)
+	{
+		if (bStatue)
+		{
+			const FVector To = (P->bAway ? FVector::ZeroVector : P->GetActorLocation()) - GetActorLocation(); FRotator Want = (To - FVector(0, 0, 47)).Rotation(); if (Frozen <= 0) Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), Want, Dt, 9.f)); if (bAlwaysGuard) Held.Add(EKeys::RightMouseButton); if (bPaces && Able()) { Held.Add(FMath::Fmod(T, 3.6f) < 1.8f ? EKeys::D : EKeys::A); } else if (!bAlwaysGuard && Able() && FVector::Dist2D(GetActorLocation(), Home) > 160 && !P->bDemo) { const FVector B = (Home - GetActorLocation()).GetSafeNormal2D(), F = FRotator(0, Want.Yaw, 0).Vector(), S(-F.Y, F.X, 0); if ((B|F) > .4) Held.Add(EKeys::W); if ((B|F) < -.4) Held.Add(EKeys::S); if ((B|S) > .4) Held.Add(EKeys::D); if ((B|S) < -.4) Held.Add(EKeys::A); }
+			if (bHurtFriend) { FullFor = Health > 88.f ? FullFor + Dt : 0.f; if (FullFor > 3.f) { Health = 35.f; FullFor = 0.f; } }
+		}
+		else { if (bWasDown) { bWasDown = false; NextSpell = T + R.FRandRange(1.2f, 2.2f); NextBolt = T + R.FRandRange(.8f, 1.4f); SawBy = -1; GuardFrom = 9e9f; GuardTill = DodgeAt = -1.f; } if (Magic && (Net() || !P->bMenu) && RiseT > 1.2f) Think(Dt); }
+	}
+	else if (bDown && !bWasDown) { bWasDown = true; Foe = nullptr; if (!bStatue) Learn(); }
+	Super::Tick(Dt);
+}
