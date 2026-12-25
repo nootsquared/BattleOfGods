@@ -1,0 +1,50 @@
+points 2206 secs 29
+             floor  sees(avg,max m2)  longest  angles to watch (avg,max)
+Middle        1719    1504   2223      90    2.0   5
+A             1710    1490   2007     102    2.4   5
+Aqueduct       225    1478   2358      90    2.3   3
+B             1674    1452   1998      99    2.5   5
+Gallery       1044    1372   2439     107    2.0   3
+B steps        639    1354   1962     105    2.2   5
+Balcony        540    1337   2151      84    2.5   5
+Court         1251    1315   2088     103    2.3   5
+East lift       81    1207   1584      74    1.6   3
+Left arch      243    1194   1575      90    2.1   3
+North stair    792    1174   1548     107    1.2   3
+Hall stair      90    1172   1917      84    2.3   3
+South stair    792    1119   1368     114    1.1   2
+Ramp           621    1103   1521      90    2.4   5
+Hall           756    1099   1539      76    2.8   4
+West lift       72    1050   1989      89    2.9   4
+Right arch     243    1036   1350      83    2.4   3
+Street        1116     934   1782      91    2.4   4
+A steps        477     894   1620      90    3.0   5
+Wheel          774     874   1449      93    2.7   5
+Passage        261     774   1539      84    2.1   4
+Columns       1008     768   1332     113    2.6   5
+Gallery stair   216     762   1134     114    2.0   3
+Gatehouse      504     731   1206     103    2.3   4
+Drain out      162     706   1224      66    1.6   3
+Balcony stair   252     670    999      69    2.1   3
+Cross          324     611    792      61    1.8   3
+Cages          936     595   1458     113    2.4   4
+Gallery end    108     586    810      92    2.2   3
+Tunnel         612     520   1656      81    1.7   3
+Cells          342     421   1458      75    1.1   3
+Drain          270     346   1161      72    1.2   2
+longest per spot: median 61, 90% under 84, over 70 m 31%, sees 1109 m2
+longest lines:
+   114 m  Gallery stair to South stair  (11,-97) to (-82,-31)
+   113 m  Cages to Columns  (41,-76) to (-70,-55)
+   107 m  Gallery to North stair  (-91,44) to (11,77)
+   105 m  B steps to Cages  (71,-64) to (65,41)
+   103 m  Court to Gatehouse  (17,-82) to (2,20)
+   102 m  A to Columns  (-61,-58) to (-70,44)
+   100 m  Cages to Court  (-34,-82) to (65,-70)
+    99 m  B to Cages  (65,35) to (71,-64)
+    98 m  Columns to Court  (26,-73) to (-70,-55)
+    93 m  B steps to Wheel  (77,-43) to (80,50)
+    92 m  Gallery end to North stair  (-76,47) to (11,77)
+    91 m  Gallery to Street  (-97,-1) to (-34,65)
+    91 m  Gallery to Gallery  (-97,-40) to (-85,50)
+    90 m  Middle to South stair  (11,-88) to (20,2)

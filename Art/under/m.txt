@@ -1,0 +1,19 @@
+pieces [np.int64(79100), np.int64(1), np.int64(1), np.int64(1), np.int64(1), np.int64(1)] floor m2 19793
+               attack run   dash roots cut | defend run   dash   edge
+A statue             24.6   11.4      24.6 |       18.3    8.5    6.2
+Ramp top             20.9    9.7      20.9 |       22.0   10.2   -1.1
+Passage end          21.4   10.0      21.4 |       18.8    8.8    2.6
+Aqueduct end         24.6   11.4      24.6 |       16.3    7.6    8.3
+A steps              28.8   13.4      28.8 |       13.5    6.3   15.4
+Gallery              28.2   13.1      28.2 |       22.9   10.7    5.3
+Gatehouse S          20.5    9.6      20.5 |       15.7    7.3    4.8
+Gatehouse N          24.9   11.6      24.9 |       10.6    4.9   14.4
+Middle               16.4    7.6      16.4 |       19.3    9.0   -2.9
+Balcony              24.1   11.2      24.1 |       15.4    7.1    8.7
+B statue             25.1   11.7      25.1 |       18.8    8.7    6.3
+Wheel mouth          22.5   10.4      22.5 |       20.5    9.5    2.0
+Drain out            21.9   10.2      21.9 |       19.0    8.9    2.9
+B steps              29.7   13.8      29.7 |       17.5    8.1   12.2
+Tunnel end           30.5   14.2      30.5 |       21.1    9.8    9.4
+Street               28.6   13.3      28.6 |        8.2    3.8   20.4
+A to B run 23.4 dash 10.9; back 30.9

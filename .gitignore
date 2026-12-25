@@ -44,3 +44,4 @@ Art/map/*.npy
 Art/map/*.npz
 Art/map/plan_raw.png
 Art/scripts/_*
+Art/under/shots/
