@@ -1,0 +1,4 @@
+#!/bin/bash
+# soak.sh secs mode... : bot matches played without a picture at a fixed step, several at once, to find crashes and count who uses what
+S=$1; shift; one(){ i=$1; m=$2; L=/c/BattleOfGods/Saved/Logs/soak_$i.log; timeout ${TO:-170} "/g/Games/UE_5.8/Engine/Binaries/Win64/UnrealEditor-Cmd.exe" "C:\\BattleOfGods\\BattleOfGods.uproject" "/Game/Colosseum/Maps/Colosseum?game=/Script/BattleOfGods.HeroMode" -game ${NR:--RenderOffscreen} -windowed -ForceRes -ResX=320 -ResY=180 -nosplash -unattended -nosound -usefixedtimestep -fps=${FPS:-30} -HeroDemo=duel$m -DuelSecs=$S -Skill=${SK:-2} -Quick=${QK:-1} $X -abslog=C:\\BattleOfGods\\Saved\\Logs\\soak_$i.log >/dev/null 2>&1; echo "soak $i mode $m exit $?"; grep -E "Assertion|Fatal error|Ensure cond" $L | head -3 | cut -c1-250; grep -E "HERO duel (used|$S)" $L | tail -2 | cut -c42-900; }
+export -f one; export S X; i=0; for m in "$@"; do i=$((i+1)); echo "$i $m"; done | xargs -P 4 -L1 bash -c 'one $0 $1'

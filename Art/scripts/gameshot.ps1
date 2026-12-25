@@ -1,0 +1,6 @@
+$p = Start-Process -FilePath "G:\Games\UE_5.8\Engine\Binaries\Win64\UnrealEditor.exe" -ArgumentList '"C:\BattleOfGods\BattleOfGods.uproject" -game -windowed -ResX=1600 -ResY=900 -NoSplash -unattended -nosound -abslog=C:\BattleOfGods\Saved\Logs\shot.log' -PassThru
+$end=(Get-Date).AddSeconds(50); while((Get-Date) -lt $end){ Start-Sleep 1; $p.Refresh(); if($p.MainWindowHandle -ne 0 -and (Test-Path C:\BattleOfGods\Saved\Logs\shot.log) -and (Select-String -Path C:\BattleOfGods\Saved\Logs\shot.log -Pattern "Bringing up level for play" -Quiet)){ break } }
+Start-Sleep 14; $p.Refresh()
+Add-Type -AssemblyName System.Drawing
+Add-Type -ReferencedAssemblies System.Drawing 'using System;using System.Runtime.InteropServices;public class W{[DllImport("user32.dll")]public static extern bool PrintWindow(IntPtr h,IntPtr d,uint f);[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out RC r);} public struct RC{public int L,T,R,B;}'
+$r=New-Object RC; [void][W]::GetWindowRect($p.MainWindowHandle,[ref]$r); $b=New-Object Drawing.Bitmap ($r.R-$r.L),($r.B-$r.T); $g=[Drawing.Graphics]::FromImage($b); $h=$g.GetHdc(); [void][W]::PrintWindow($p.MainWindowHandle,$h,2); $g.ReleaseHdc($h); $b.Save("C:\BattleOfGods\Art\previews\in_game.png"); $p.Kill(); "ok $($b.Width)x$($b.Height)"

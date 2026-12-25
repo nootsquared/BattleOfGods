@@ -1,0 +1,182 @@
+[
+{
+"mesh": "SM_G_Hand",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Arm",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Head",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Trunk",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Ribs",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Spine",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_SkinPalm",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_SkinJaw",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Ring",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Tear",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Braid",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_HeartRoots",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Heart",
+"at": [
+68.4,
+33.6,
+9.4
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Beard",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_G_Teeth",
+"at": [
+0,
+0,
+0
+],
+"yaw": 0,
+"scale": 1,
+"shadow": true,
+"far": 0
+}
+]

@@ -1,0 +1,518 @@
+[
+{
+"mesh": "SM_Lm_Helmet",
+"at": [
+1.9,
+-53.2,
+4.86
+],
+"yaw": 0,
+"scale": 1,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Spear",
+"at": [
+-27.0,
+25.0,
+7.9799999999999995
+],
+"yaw": 0,
+"scale": 1.2,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Shackle",
+"at": [
+-60.0,
+-20.0,
+0.0
+],
+"yaw": 0,
+"scale": 1,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Pauldron",
+"at": [
+26.4,
+-17.3,
+4.9
+],
+"yaw": 104,
+"scale": [
+1,
+1,
+1.12
+],
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Crown",
+"at": [
+-21.4,
+39.2,
+7.45
+],
+"yaw": 0,
+"scale": 0.92,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Buckle",
+"at": [
+81.8,
+-11.6,
+6.63
+],
+"yaw": -90,
+"scale": 1,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Belt",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"yaw": 0,
+"scale": 1,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Cord",
+"at": [
+0.0,
+0.0,
+0.0
+],
+"yaw": 0,
+"scale": 1,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Die",
+"at": [
+-69.0,
+56.6,
+9.21
+],
+"yaw": 0,
+"scale": 1,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Ring",
+"at": [
+-19.6,
+46.0,
+8.63
+],
+"yaw": 0,
+"scale": 1,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadA",
+"at": [
+26.479,
+11.6,
+11.45
+],
+"yaw": 84.0,
+"scale": 0.93,
+"tilt": [
+21.1,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadB",
+"at": [
+26.8,
+14.65,
+12.634
+],
+"yaw": 90.4,
+"scale": 1.0,
+"tilt": [
+17.1,
+67
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadC",
+"at": [
+26.436,
+17.7,
+13.332
+],
+"yaw": 80.5,
+"scale": 1.0,
+"tilt": [
+17.4,
+134
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadA",
+"at": [
+27.905,
+21.25,
+14.735
+],
+"yaw": 79.3,
+"scale": 1.0,
+"tilt": [
+5.7,
+201
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadB",
+"at": [
+27.678,
+24.3,
+14.005
+],
+"yaw": 90.7,
+"scale": 0.93,
+"tilt": [
+-22.2,
+268
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadA",
+"at": [
+27.83,
+27.35,
+12.245
+],
+"yaw": 96.8,
+"scale": 1.0,
+"tilt": [
+-41.5,
+335
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadA",
+"at": [
+26.946,
+30.4,
+8.566
+],
+"yaw": 103.4,
+"scale": 1.0,
+"tilt": [
+-11.9,
+42
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadB",
+"at": [
+26.375,
+33.45,
+10.922
+],
+"yaw": 91.3,
+"scale": 1.0,
+"tilt": [
+0.5,
+109
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadC",
+"at": [
+26.791,
+37.0,
+8.627
+],
+"yaw": 83.1,
+"scale": 0.93,
+"tilt": [
+-20.8,
+176
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadA",
+"at": [
+27.172,
+40.05,
+8.4
+],
+"yaw": 76.9,
+"scale": 1.0,
+"tilt": [
+-4.6,
+243
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadB",
+"at": [
+28.209,
+43.1,
+8.119
+],
+"yaw": 87.3,
+"scale": 1.0,
+"tilt": [
+-1.5,
+310
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_BeadC",
+"at": [
+27.458,
+46.15,
+8.246
+],
+"yaw": 103.8,
+"scale": 1.0,
+"tilt": [
+2.3,
+17
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowA",
+"at": [
+41.2,
+43.4,
+5.64
+],
+"yaw": 38,
+"scale": 1.0,
+"tilt": [
+-17,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowB",
+"at": [
+43.0,
+41.6,
+5.380000000000001
+],
+"yaw": 50,
+"scale": 0.94,
+"tilt": [
+-22,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowC",
+"at": [
+40.9,
+40.2,
+8.52
+],
+"yaw": 20,
+"scale": 1.05,
+"tilt": [
+-14,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowA",
+"at": [
+42.7,
+38.9,
+7.470000000000001
+],
+"yaw": 44,
+"scale": 1.0,
+"tilt": [
+-25,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowB",
+"at": [
+41.0,
+37.2,
+8.129999999999999
+],
+"yaw": 33,
+"scale": 0.94,
+"tilt": [
+-19,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowA",
+"at": [
+42.6,
+35.9,
+7.23
+],
+"yaw": 58,
+"scale": 1.05,
+"tilt": [
+-15,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowB",
+"at": [
+40.8,
+34.6,
+8.59
+],
+"yaw": 40,
+"scale": 1.0,
+"tilt": [
+-24,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowC",
+"at": [
+43.4,
+43.6,
+5.52
+],
+"yaw": 30,
+"scale": 0.94,
+"tilt": [
+-20,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_ArrowA",
+"at": [
+41.9,
+34.9,
+7.710000000000001
+],
+"yaw": 47,
+"scale": 1.05,
+"tilt": [
+-29,
+0
+],
+"shadow": true,
+"far": 0
+},
+{
+"mesh": "SM_Lm_Pennant",
+"at": [
+-24.13,
+28.11,
+25.7
+],
+"yaw": 52,
+"scale": 1.15,
+"tilt": [
+0,
+0
+],
+"shadow": true,
+"far": 0
+}
+]

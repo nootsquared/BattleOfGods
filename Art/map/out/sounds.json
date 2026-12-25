@@ -1,0 +1,1617 @@
+[
+{
+"name": "BedGarden",
+"at": [],
+"vol": 1,
+"radius_m": 0,
+"kind": "bed",
+"zones": [
+"Landing",
+"Meadow",
+"Orchard",
+"Wrist",
+"Cuff",
+"Palm",
+"Elbow",
+"Basin",
+"Nape",
+"Trellis",
+"Hip",
+"Lee",
+"Cairn",
+"Knuckles"
+],
+"how": "cross-fade over 1.5 s with the other beds, by where the listener stands",
+"takes": [
+"BedGarden"
+],
+"secs": 48.0
+},
+{
+"name": "BedRibs",
+"at": [],
+"vol": 1,
+"radius_m": 0,
+"kind": "bed",
+"zones": [
+"Ribs",
+"Jaw",
+"Marrow",
+"Spine",
+"Blade",
+"Lych",
+"Burrow",
+"Cleft",
+"Narrow",
+"Shrine"
+],
+"how": "",
+"takes": [
+"BedRibs"
+],
+"secs": 46.0
+},
+{
+"name": "BedVein",
+"at": [],
+"vol": 1,
+"radius_m": 0,
+"kind": "bed",
+"zones": [
+"Vein",
+"Vein out"
+],
+"how": "",
+"takes": [
+"BedVein"
+],
+"secs": 48.0
+},
+{
+"name": "BedHigh",
+"at": [],
+"vol": 1,
+"radius_m": 0,
+"kind": "bed",
+"zones": [
+"Forearm",
+"Steps",
+"Eye",
+"Collar",
+"Temple",
+"Shoulder",
+"Back steps",
+"Fingertips"
+],
+"how": "",
+"takes": [
+"BedHigh"
+],
+"secs": 50.0
+},
+{
+"name": "StreamRun",
+"at": [
+[
+-11,
+-17.2,
+-1.75
+],
+[
+-1,
+-17.2,
+0.25
+],
+[
+9,
+-17.2,
+-1.75
+],
+[
+18,
+-17.2,
+-1.75
+],
+[
+28,
+-17.2,
+-1.75
+],
+[
+38,
+-17.2,
+-1.75
+],
+[
+48,
+-17.2,
+-1.75
+]
+],
+"vol": 1,
+"radius_m": 15,
+"kind": "loop",
+"zones": [
+"Basin",
+"Vein"
+],
+"how": "along the water every 10 m; start each copy at another second",
+"takes": [
+"StreamRun"
+],
+"secs": 33.0
+},
+{
+"name": "FallSmall",
+"at": [
+[
+55.8,
+-17.2,
+-1.3
+]
+],
+"vol": 1,
+"radius_m": 24,
+"kind": "loop",
+"zones": [
+"Vein",
+"Vein out"
+],
+"how": "the fall at the head of the Vein",
+"takes": [
+"FallSmall"
+],
+"secs": 31.0
+},
+{
+"name": "FallSmall",
+"at": [
+[
+-16.3,
+-17.2,
+-1.6
+]
+],
+"vol": 0.55,
+"radius_m": 14,
+"kind": "loop",
+"zones": [
+"Basin"
+],
+"how": "the drain under the west bank",
+"takes": [
+"FallSmall"
+],
+"secs": 31.0
+},
+{
+"name": "FallSmall",
+"at": [
+[
+-37,
+1.3,
+1.87
+]
+],
+"vol": 0.4,
+"radius_m": 11,
+"kind": "loop",
+"zones": [
+"Elbow"
+],
+"how": "the wall fountain",
+"takes": [
+"FallSmall"
+],
+"secs": 31.0
+},
+{
+"name": "FallSmall",
+"at": [
+[
+49.6,
+-8,
+0.41
+]
+],
+"vol": 0.45,
+"radius_m": 12,
+"kind": "loop",
+"zones": [
+"Vein out"
+],
+"how": "the three clay pipes",
+"takes": [
+"FallSmall"
+],
+"secs": 31.0
+},
+{
+"name": "LeavesNear",
+"at": [
+[
+-60,
+-60,
+3.0
+],
+[
+-45,
+-57,
+3.0
+],
+[
+-25,
+-66,
+3.28
+],
+[
+28,
+-70,
+3.0
+],
+[
+-22,
+-8,
+10.41
+],
+[
+24,
+-10,
+8.07
+],
+[
+8,
+2,
+3.02
+],
+[
+-22,
+-24,
+9.99
+],
+[
+26,
+-27,
+9.41
+],
+[
+20,
+63,
+5.0
+],
+[
+-30,
+62,
+6.13
+],
+[
+-70,
+13,
+3.85
+],
+[
+75,
+-7,
+3.09
+],
+[
+84,
+11,
+4.0
+],
+[
+54,
+-62,
+3.03
+]
+],
+"vol": 1,
+"radius_m": 17,
+"kind": "loop",
+"zones": [
+"Orchard",
+"Meadow",
+"Basin",
+"Lee",
+"Palm",
+"Hip",
+"Ribs",
+"Trellis"
+],
+"how": "in the big trees and hedges; start each at another second, pitch .94 to 1.06; louder with MPC Wind",
+"takes": [
+"LeavesNear"
+],
+"secs": 35.0
+},
+{
+"name": "Bees",
+"at": [
+[
+47,
+-62,
+1.0
+],
+[
+62,
+-62,
+1.06
+],
+[
+47,
+-67,
+1.12
+],
+[
+62,
+-56,
+1.0
+]
+],
+"vol": 1,
+"radius_m": 10,
+"kind": "loop",
+"zones": [
+"Trellis"
+],
+"how": "over the vines",
+"takes": [
+"Bees"
+],
+"secs": 30.0
+},
+{
+"name": "Bees",
+"at": [
+[
+-62,
+34.2,
+2.49
+]
+],
+"vol": 1.1,
+"radius_m": 9,
+"kind": "loop",
+"zones": [
+"Palm"
+],
+"how": "the stone beehives",
+"takes": [
+"Bees"
+],
+"secs": 30.0
+},
+{
+"name": "Bees",
+"at": [
+[
+96,
+-14,
+2.1
+],
+[
+97,
+12,
+2.99
+],
+[
+95,
+33,
+2.1
+]
+],
+"vol": 0.9,
+"radius_m": 11,
+"kind": "loop",
+"zones": [
+"Marrow"
+],
+"how": "wild bees in the honeycomb",
+"takes": [
+"Bees"
+],
+"secs": 30.0
+},
+{
+"name": "Chimes",
+"at": [
+[
+82,
+-22,
+3.47
+],
+[
+41,
+-33.5,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 20,
+"kind": "loop",
+"zones": [
+"Shrine",
+"Lych"
+],
+"how": "hung from the roof; the gate and the altar",
+"takes": [
+"Chimes"
+],
+"secs": 42.0
+},
+{
+"name": "Crickets",
+"at": [
+[
+-30,
+-63,
+0.3
+],
+[
+-9,
+-90,
+2.1
+],
+[
+-30,
+57,
+2.63
+],
+[
+36,
+63,
+2.16
+],
+[
+-72,
+-29,
+1.1
+],
+[
+72,
+-54,
+0.68
+],
+[
+-49,
+46,
+1.95
+]
+],
+"vol": 1,
+"radius_m": 16,
+"kind": "loop",
+"zones": [
+"Meadow",
+"Landing",
+"Lee",
+"Cuff",
+"Trellis",
+"Knuckles"
+],
+"how": "",
+"takes": [
+"Crickets"
+],
+"secs": 29.0
+},
+{
+"name": "BannerFlap",
+"at": [
+[
+-27,
+25,
+14.0
+],
+[
+-92,
+-6,
+7.03
+],
+[
+-92,
+22,
+5.77
+]
+],
+"vol": 1,
+"radius_m": 24,
+"kind": "loop",
+"zones": [
+"Forearm",
+"Fingertips"
+],
+"how": "the pennant on the spear, the ribbons",
+"takes": [
+"BannerFlap"
+],
+"secs": 31.0
+},
+{
+"name": "BannerFlap",
+"at": [
+[
+0,
+-99,
+12.99
+],
+[
+30,
+75,
+12.56
+]
+],
+"vol": 0.8,
+"radius_m": 22,
+"kind": "loop",
+"zones": [
+"Landing",
+"Lee"
+],
+"how": "the ship's sail, the tents",
+"takes": [
+"BannerFlap"
+],
+"secs": 31.0
+},
+{
+"name": "BirdsPerch",
+"at": [
+[
+-54.6,
+-15.2,
+3.02
+],
+[
+-52,
+-66,
+1.8
+],
+[
+-7.5,
+5,
+1.64
+],
+[
+26.5,
+56.7,
+3.54
+],
+[
+68,
+34,
+1.8
+]
+],
+"vol": 1,
+"radius_m": 18,
+"kind": "loop",
+"zones": [
+"Wrist",
+"Orchard",
+"Basin",
+"Lee",
+"Ribs"
+],
+"how": "the dovecote, the old orange tree, low stones; stop it for 20 s when BirdsUp plays there",
+"takes": [
+"BirdsPerch"
+],
+"secs": 37.0
+},
+{
+"name": "WaterWheel",
+"at": [
+[
+-18.5,
+-17,
+5.58
+]
+],
+"vol": 1,
+"radius_m": 20,
+"kind": "loop",
+"zones": [
+"Basin"
+],
+"how": "the turning wheel",
+"takes": [
+"WaterWheel"
+],
+"secs": 24.5
+},
+{
+"name": "HarpWind",
+"at": [
+[
+54,
+58,
+10.45
+]
+],
+"vol": 1,
+"radius_m": 26,
+"kind": "loop",
+"zones": [
+"Blade",
+"Spine"
+],
+"how": "the strings in the shoulder blade; louder with MPC Wind",
+"takes": [
+"HarpWind"
+],
+"secs": 40.0
+},
+{
+"name": "BellsStir",
+"at": [
+[
+-8.5,
+-56,
+5.13
+],
+[
+-8.5,
+-47,
+4.78
+]
+],
+"vol": 1,
+"radius_m": 16,
+"kind": "loop",
+"zones": [
+"Cleft"
+],
+"how": "the seven bells, barely moving",
+"takes": [
+"BellsStir"
+],
+"secs": 44.0
+},
+{
+"name": "ShipCreak",
+"at": [
+[
+0,
+-97,
+8.51
+]
+],
+"vol": 1,
+"radius_m": 22,
+"kind": "loop",
+"zones": [
+"Landing"
+],
+"how": "the hull on the lip",
+"takes": [
+"ShipCreak"
+],
+"secs": 33.0
+},
+{
+"name": "Brazier",
+"at": [
+[
+0,
+86,
+12.0
+]
+],
+"vol": 1,
+"radius_m": 28,
+"kind": "loop",
+"zones": [
+"Cairn"
+],
+"how": "the fire on the cairn",
+"takes": [
+"Brazier"
+],
+"secs": 27.5
+},
+{
+"name": "GiantIn",
+"at": [
+[
+8,
+26,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 85,
+"kind": "shot",
+"zones": [
+"Jaw",
+"Nape",
+"Eye",
+"Basin"
+],
+"how": "ends as MPC Breath starts to rise (3.7 s before it)",
+"takes": [
+"GiantIn"
+],
+"secs": 5.53
+},
+{
+"name": "GiantOut",
+"at": [
+[
+-1,
+10,
+1.5
+]
+],
+"vol": 1,
+"radius_m": 85,
+"kind": "shot",
+"zones": [
+"Jaw",
+"Basin",
+"Eye"
+],
+"how": "with MPC Breath, every 25 s",
+"takes": [
+"GiantOut"
+],
+"secs": 6.19
+},
+{
+"name": "GiantStir",
+"at": [
+[
+0,
+24,
+6.0
+],
+[
+60,
+18,
+8.0
+],
+[
+-52,
+16,
+6.0
+]
+],
+"vol": 1,
+"radius_m": 150,
+"kind": "shot",
+"zones": [
+"Landing",
+"Meadow",
+"Orchard",
+"Wrist",
+"Cuff",
+"Palm",
+"Fingertips",
+"Elbow",
+"Steps",
+"Forearm",
+"Eye",
+"Temple",
+"Cleft",
+"Narrow",
+"Basin",
+"Burrow",
+"Jaw",
+"Nape",
+"Shoulder",
+"Collar",
+"Back steps",
+"Trellis",
+"Hip",
+"Shrine",
+"Lych",
+"Ribs",
+"Marrow",
+"Spine",
+"Blade",
+"Lee",
+"Cairn",
+"Knuckles",
+"Vein",
+"Vein out"
+],
+"how": "rare: every 90 to 200 s, one of the three places",
+"takes": [
+"GiantStir"
+],
+"secs": 5.88
+},
+{
+"name": "Heart",
+"at": [
+[
+68,
+34,
+7.0
+]
+],
+"vol": 1,
+"radius_m": 26,
+"kind": "shot",
+"zones": [
+"Ribs",
+"Collar",
+"Spine"
+],
+"how": "one beat every 3 s, with the glow of his heart",
+"takes": [
+"Heart"
+],
+"secs": 2.03
+},
+{
+"name": "StepGrass",
+"at": [],
+"vol": 1,
+"radius_m": 38,
+"kind": "shot",
+"zones": [
+"Landing",
+"Meadow",
+"Orchard",
+"Cuff",
+"Basin",
+"Lee",
+"Blade",
+"Knuckles",
+"Trellis",
+"Nape"
+],
+"how": "by ground",
+"takes": [
+"StepGrass1",
+"StepGrass2",
+"StepGrass3",
+"StepGrass4",
+"StepGrass5"
+],
+"secs": 0.45
+},
+{
+"name": "StepStone",
+"at": [],
+"vol": 1,
+"radius_m": 38,
+"kind": "shot",
+"zones": [
+"Wrist",
+"Palm",
+"Fingertips",
+"Elbow",
+"Steps",
+"Forearm",
+"Eye",
+"Temple",
+"Cleft",
+"Narrow",
+"Jaw",
+"Shoulder",
+"Collar",
+"Back steps",
+"Hip",
+"Shrine",
+"Lych",
+"Ribs",
+"Cairn",
+"Spine",
+"Burrow"
+],
+"how": "by ground",
+"takes": [
+"StepStone1",
+"StepStone2",
+"StepStone3",
+"StepStone4",
+"StepStone5"
+],
+"secs": 0.3
+},
+{
+"name": "StepWater",
+"at": [],
+"vol": 1,
+"radius_m": 38,
+"kind": "shot",
+"zones": [
+"Vein",
+"Vein out"
+],
+"how": "anywhere the feet are under water (Stream too)",
+"takes": [
+"StepWater1",
+"StepWater2",
+"StepWater3",
+"StepWater4",
+"StepWater5"
+],
+"secs": 0.72
+},
+{
+"name": "StepBone",
+"at": [],
+"vol": 1,
+"radius_m": 38,
+"kind": "shot",
+"zones": [
+"Marrow"
+],
+"how": "by ground",
+"takes": [
+"StepBone1",
+"StepBone2",
+"StepBone3",
+"StepBone4",
+"StepBone5"
+],
+"secs": 0.5
+},
+{
+"name": "StepWood",
+"at": [],
+"vol": 1,
+"radius_m": 38,
+"kind": "shot",
+"zones": [
+"Basin"
+],
+"how": "only on the bridge, x -3.5..3.5, y -21..-13.5",
+"takes": [
+"StepWood1",
+"StepWood2",
+"StepWood3",
+"StepWood4",
+"StepWood5"
+],
+"secs": 0.44
+},
+{
+"name": "Splash",
+"at": [],
+"vol": 1,
+"radius_m": 45,
+"kind": "shot",
+"zones": [
+"Basin",
+"Vein"
+],
+"how": "landing or dashing into water",
+"takes": [
+"Splash1",
+"Splash2",
+"Splash3"
+],
+"secs": 1.53
+},
+{
+"name": "LandGrass",
+"at": [],
+"vol": 1,
+"radius_m": 45,
+"kind": "shot",
+"zones": [],
+"how": "instead of a step after a fall over 1.2 m or a dash",
+"takes": [
+"LandGrass"
+],
+"secs": 0.65
+},
+{
+"name": "LandStone",
+"at": [],
+"vol": 1,
+"radius_m": 45,
+"kind": "shot",
+"zones": [],
+"how": "the same on stone, bone and wood",
+"takes": [
+"LandStone"
+],
+"secs": 0.92
+},
+{
+"name": "DashGrass",
+"at": [],
+"vol": 1,
+"radius_m": 45,
+"kind": "shot",
+"zones": [],
+"how": "on top of the dash sound when it starts on grass or cuts through a hedge",
+"takes": [
+"DashGrass"
+],
+"secs": 1.16
+},
+{
+"name": "RootsHit",
+"at": [
+[
+-35.2,
+-35.5,
+1.5
+],
+[
+21.7,
+0,
+2.0
+]
+],
+"vol": 1,
+"radius_m": 50,
+"kind": "shot",
+"zones": [
+"Burrow",
+"Shoulder"
+],
+"how": "",
+"takes": [
+"RootsHit1",
+"RootsHit2",
+"RootsHit3"
+],
+"secs": 1.03
+},
+{
+"name": "RootsBreak",
+"at": [
+[
+-35.2,
+-35.5,
+1.5
+],
+[
+21.7,
+0,
+2.0
+]
+],
+"vol": 1,
+"radius_m": 110,
+"kind": "shot",
+"zones": [
+"Burrow",
+"Shoulder"
+],
+"how": "the wall is through at 0.05 s",
+"takes": [
+"RootsBreak"
+],
+"secs": 3.92
+},
+{
+"name": "RootsGrow",
+"at": [
+[
+-35.2,
+-35.5,
+1.5
+],
+[
+21.7,
+0,
+2.0
+]
+],
+"vol": 1,
+"radius_m": 45,
+"kind": "shot",
+"zones": [
+"Burrow",
+"Shoulder"
+],
+"how": "closed at 1.46 s",
+"takes": [
+"RootsGrow"
+],
+"secs": 1.96
+},
+{
+"name": "GateDrop",
+"at": [
+[
+5.7,
+22,
+2.5
+],
+[
+40.7,
+-34.7,
+2.5
+]
+],
+"vol": 1,
+"radius_m": 120,
+"kind": "shot",
+"zones": [
+"Jaw",
+"Lych"
+],
+"how": "the gate must touch the floor at 0.46 s",
+"takes": [
+"GateDrop"
+],
+"secs": 4.16
+},
+{
+"name": "GateRise",
+"at": [
+[
+5.7,
+22,
+2.5
+],
+[
+40.7,
+-34.7,
+2.5
+]
+],
+"vol": 1,
+"radius_m": 60,
+"kind": "shot",
+"zones": [
+"Jaw",
+"Lych"
+],
+"how": "moves from 0.05 to 2.5 s, locks at 2.53 s",
+"takes": [
+"GateRise"
+],
+"secs": 4.67
+},
+{
+"name": "GateHit",
+"at": [
+[
+5.7,
+22,
+2.5
+],
+[
+40.7,
+-34.7,
+2.5
+]
+],
+"vol": 1,
+"radius_m": 55,
+"kind": "shot",
+"zones": [
+"Jaw",
+"Lych"
+],
+"how": "",
+"takes": [
+"GateHit1",
+"GateHit2",
+"GateHit3"
+],
+"secs": 1.98
+},
+{
+"name": "GateBreak",
+"at": [
+[
+5.7,
+22,
+2.5
+],
+[
+40.7,
+-34.7,
+2.5
+]
+],
+"vol": 1,
+"radius_m": 120,
+"kind": "shot",
+"zones": [
+"Jaw",
+"Lych"
+],
+"how": "",
+"takes": [
+"GateBreak"
+],
+"secs": 4.22
+},
+{
+"name": "ChainPull",
+"at": [
+[
+5.7,
+22,
+2.5
+],
+[
+40.7,
+-34.7,
+2.5
+]
+],
+"vol": 1,
+"radius_m": 30,
+"kind": "shot",
+"zones": [
+"Jaw",
+"Lych"
+],
+"how": "the pull lands at 0.6 s; start GateDrop there",
+"takes": [
+"ChainPull"
+],
+"secs": 1.18
+},
+{
+"name": "HedgeRustle",
+"at": [],
+"vol": 1,
+"radius_m": 28,
+"kind": "shot",
+"zones": [],
+"how": "at the hedge or bush that is brushed",
+"takes": [
+"HedgeRustle1",
+"HedgeRustle2",
+"HedgeRustle3"
+],
+"secs": 1.09
+},
+{
+"name": "BirdsUp",
+"at": [],
+"vol": 1,
+"radius_m": 55,
+"kind": "shot",
+"zones": [],
+"how": "where the flock sat",
+"takes": [
+"BirdsUp"
+],
+"secs": 3.72
+},
+{
+"name": "FishFlip",
+"at": [
+[
+-10,
+-17,
+-1.9
+],
+[
+8,
+-17.5,
+-1.9
+],
+[
+16,
+-17,
+-1.9
+],
+[
+31,
+-17,
+-1.9
+],
+[
+45,
+-17,
+-1.9
+]
+],
+"vol": 1,
+"radius_m": 14,
+"kind": "shot",
+"zones": [
+"Basin",
+"Vein"
+],
+"how": "every 12 to 40 s, one place",
+"takes": [
+"FishFlip"
+],
+"secs": 0.86
+},
+{
+"name": "WakeLoop",
+"at": [
+[
+-63,
+18,
+3.3
+],
+[
+68,
+18,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 80,
+"kind": "shot",
+"zones": [
+"Palm",
+"Ribs"
+],
+"how": "start with the waking; builds for 5 s and holds to 8 s; stop it (0.08 s fade) when it ends",
+"takes": [
+"WakeLoop"
+],
+"secs": 8.0
+},
+{
+"name": "WakeBreak",
+"at": [
+[
+-63,
+18,
+3.3
+],
+[
+68,
+18,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 90,
+"kind": "shot",
+"zones": [
+"Palm",
+"Ribs"
+],
+"how": "it was stopped",
+"takes": [
+"WakeBreak"
+],
+"secs": 2.56
+},
+{
+"name": "Awake",
+"at": [
+[
+-63,
+18,
+3.3
+],
+[
+68,
+18,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 0,
+"kind": "shot",
+"zones": [
+"Palm",
+"Ribs"
+],
+"how": "heard everywhere",
+"takes": [
+"Awake"
+],
+"secs": 6.64
+},
+{
+"name": "RiseLoop",
+"at": [
+[
+-63,
+18,
+3.3
+],
+[
+68,
+18,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 0,
+"kind": "shot",
+"zones": [
+"Palm",
+"Ribs"
+],
+"how": "heard everywhere; full strength at 40 s, RisenA comes right after",
+"takes": [
+"RiseLoop"
+],
+"secs": 40.0
+},
+{
+"name": "LullLoop",
+"at": [
+[
+-63,
+18,
+3.3
+],
+[
+68,
+18,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 80,
+"kind": "shot",
+"zones": [
+"Palm",
+"Ribs"
+],
+"how": "5 s, one time through",
+"takes": [
+"LullLoop"
+],
+"secs": 7.33
+},
+{
+"name": "Asleep",
+"at": [
+[
+-63,
+18,
+3.3
+],
+[
+68,
+18,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 0,
+"kind": "shot",
+"zones": [
+"Palm",
+"Ribs"
+],
+"how": "heard everywhere",
+"takes": [
+"Asleep"
+],
+"secs": 6.17
+},
+{
+"name": "RisenA",
+"at": [
+[
+-63,
+18,
+3.3
+],
+[
+68,
+18,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 0,
+"kind": "shot",
+"zones": [
+"Palm",
+"Ribs"
+],
+"how": "heard everywhere; the blast is at 0.62 s",
+"takes": [
+"RisenA"
+],
+"secs": 6.88
+},
+{
+"name": "Tick10",
+"at": [],
+"vol": 1,
+"radius_m": 0,
+"kind": "shot",
+"zones": [],
+"how": "once a second for the last ten seconds, pitch up 1 % each time",
+"takes": [
+"Tick10"
+],
+"secs": 1.72
+},
+{
+"name": "Barrier",
+"at": [
+[
+0,
+-77,
+2.0
+],
+[
+0,
+69,
+3.0
+]
+],
+"vol": 1,
+"radius_m": 0,
+"kind": "shot",
+"zones": [
+"Landing",
+"Cairn"
+],
+"how": "the field falls from 0.05 s and is gone by 2 s",
+"takes": [
+"Barrier"
+],
+"secs": 4.31
+},
+{
+"name": "FieldHit",
+"at": [],
+"vol": 1,
+"radius_m": 140,
+"kind": "shot",
+"zones": [],
+"how": "at MPC Hit",
+"takes": [
+"FieldHit1",
+"FieldHit2",
+"FieldHit3"
+],
+"secs": 3.59
+},
+{
+"name": "FieldHum",
+"at": [
+[
+121.0,
+0.0,
+18.0
+],
+[
+85.547,
+85.547,
+18.0
+],
+[
+0.0,
+121.0,
+18.0
+],
+[
+-85.547,
+85.547,
+18.0
+],
+[
+-121.0,
+0.0,
+18.0
+],
+[
+-85.547,
+-85.547,
+18.0
+],
+[
+-0.0,
+-121.0,
+18.0
+],
+[
+85.547,
+-85.547,
+18.0
+]
+],
+"vol": 1,
+"radius_m": 34,
+"kind": "loop",
+"zones": [],
+"how": "on the wall",
+"takes": [
+"FieldHum"
+],
+"secs": 9.3
+}
+]
