@@ -1,0 +1,123 @@
+BED BedGarden 1 Landing,Meadow,Orchard,Wrist,Cuff,Palm,Elbow,Basin,Nape,Trellis,Hip,Lee,Cairn,Knuckles
+BED BedRibs 1 Ribs,Jaw,Marrow,Spine,Blade,Lych,Burrow,Cleft,Narrow,Shrine
+BED BedVein 1 Vein,Vein_out
+BED BedHigh 1 Forearm,Steps,Eye,Collar,Temple,Shoulder,Back_steps,Fingertips
+LOOP StreamRun -11 -17.2 -1.75 1 15
+LOOP StreamRun -1 -17.2 0.25 1 15
+LOOP StreamRun 9 -17.2 -1.75 1 15
+LOOP StreamRun 18 -17.2 -1.75 1 15
+LOOP StreamRun 28 -17.2 -1.75 1 15
+LOOP StreamRun 38 -17.2 -1.75 1 15
+LOOP StreamRun 48 -17.2 -1.75 1 15
+LOOP FallSmall 55.8 -17.2 -1.3 1 24
+LOOP FallSmall -16.3 -17.2 -1.6 0.55 14
+LOOP FallSmall -37 1.3 1.87 0.4 11
+LOOP FallSmall 49.6 -8 0.41 0.45 12
+LOOP LeavesNear -60 -60 3.0 1 17
+LOOP LeavesNear -45 -57 3.0 1 17
+LOOP LeavesNear -25 -66 3.28 1 17
+LOOP LeavesNear 28 -70 3.0 1 17
+LOOP LeavesNear -22 -8 10.41 1 17
+LOOP LeavesNear 24 -10 8.07 1 17
+LOOP LeavesNear 8 2 3.02 1 17
+LOOP LeavesNear -22 -24 9.99 1 17
+LOOP LeavesNear 26 -27 9.41 1 17
+LOOP LeavesNear 20 63 5.0 1 17
+LOOP LeavesNear -30 62 6.13 1 17
+LOOP LeavesNear -70 13 3.85 1 17
+LOOP LeavesNear 75 -7 3.09 1 17
+LOOP LeavesNear 84 11 4.0 1 17
+LOOP LeavesNear 54 -62 3.03 1 17
+LOOP Bees 47 -62 1.0 1 10
+LOOP Bees 62 -62 1.06 1 10
+LOOP Bees 47 -67 1.12 1 10
+LOOP Bees 62 -56 1.0 1 10
+LOOP Bees -62 34.2 2.49 1.1 9
+LOOP Bees 96 -14 2.1 0.9 11
+LOOP Bees 97 12 2.99 0.9 11
+LOOP Bees 95 33 2.1 0.9 11
+LOOP Chimes 82 -22 3.47 1 20
+LOOP Chimes 41 -33.5 3.0 1 20
+LOOP Crickets -30 -63 0.3 1 16
+LOOP Crickets -9 -90 2.1 1 16
+LOOP Crickets -30 57 2.63 1 16
+LOOP Crickets 36 63 2.16 1 16
+LOOP Crickets -72 -29 1.1 1 16
+LOOP Crickets 72 -54 0.68 1 16
+LOOP Crickets -49 46 1.95 1 16
+LOOP BannerFlap -27 25 14.0 1 24
+LOOP BannerFlap -92 -6 7.03 1 24
+LOOP BannerFlap -92 22 5.77 1 24
+LOOP BannerFlap 0 -99 12.99 0.8 22
+LOOP BannerFlap 30 75 12.56 0.8 22
+LOOP BirdsPerch -54.6 -15.2 3.02 1 18
+LOOP BirdsPerch -52 -66 1.8 1 18
+LOOP BirdsPerch -7.5 5 1.64 1 18
+LOOP BirdsPerch 26.5 56.7 3.54 1 18
+LOOP BirdsPerch 68 34 1.8 1 18
+LOOP WaterWheel -18.5 -17 5.58 1 20
+LOOP HarpWind 54 58 10.45 1 26
+LOOP BellsStir -8.5 -56 5.13 1 16
+LOOP BellsStir -8.5 -47 4.78 1 16
+LOOP ShipCreak 0 -97 8.51 1 22
+LOOP Brazier 0 86 12.0 1 28
+SHOT GiantIn 8 26 3.0 1 85
+SHOT GiantOut -1 10 1.5 1 85
+SHOT GiantStir 0 24 6.0 1 150
+SHOT GiantStir 60 18 8.0 1 150
+SHOT GiantStir -52 16 6.0 1 150
+SHOT Heart 68 34 7.0 1 26
+STEP StepGrass 5 Landing,Meadow,Orchard,Cuff,Basin,Lee,Blade,Knuckles,Trellis,Nape
+STEP StepStone 5 Wrist,Palm,Fingertips,Elbow,Steps,Forearm,Eye,Temple,Cleft,Narrow,Jaw,Shoulder,Collar,Back_steps,Hip,Shrine,Lych,Ribs,Cairn,Spine,Burrow
+STEP StepWater 5 Vein,Vein_out
+STEP StepBone 5 Marrow
+STEP StepWood 5 Basin
+SHOT FishFlip -10 -17 -1.9 1 14
+SHOT FishFlip 8 -17.5 -1.9 1 14
+SHOT FishFlip 16 -17 -1.9 1 14
+SHOT FishFlip 31 -17 -1.9 1 14
+SHOT FishFlip 45 -17 -1.9 1 14
+LOOP FieldHum 121.0 0.0 18.0 1 34
+LOOP FieldHum 85.547 85.547 18.0 1 34
+LOOP FieldHum 0.0 121.0 18.0 1 34
+LOOP FieldHum -85.547 85.547 18.0 1 34
+LOOP FieldHum -121.0 0.0 18.0 1 34
+LOOP FieldHum -85.547 -85.547 18.0 1 34
+LOOP FieldHum -0.0 -121.0 18.0 1 34
+LOOP FieldHum 85.547 -85.547 18.0 1 34
+LAMP -50.0 -35.4 2.2 0.45 0.75 1.0 12 8.0
+LAMP -43.0 -35.4 2.2 0.45 0.75 1.0 12 8.0
+LAMP -31.0 -35.4 1.89 0.45 0.75 1.0 12 8.0
+LAMP -22.0 -35.4 1.7 0.45 0.75 1.0 12 8.0
+LAMP 11.0 -58.0 3.05 1.0 0.42 0.22 16 7.0
+LAMP 12.2 -53.0 2.42 1.0 0.42 0.22 16 7.0
+LAMP 11.0 -48.5 2.81 1.0 0.42 0.22 16 7.0
+LAMP 12.2 -44.5 3.29 1.0 0.42 0.22 16 7.0
+LAMP -8.6 -59.0 3.74 0.7 0.8 1.0 9 8.0
+LAMP -8.6 -52.0 4.58 0.7 0.8 1.0 9 8.0
+LAMP -8.6 -46.0 3.74 0.7 0.8 1.0 9 8.0
+LAMP 96.0 -24.0 2.9 1.0 0.68 0.24 13 8.0
+LAMP 96.0 -13.0 2.9 1.0 0.68 0.24 13 8.0
+LAMP 96.4 -1.0 2.9 1.0 0.68 0.24 13 8.0
+LAMP 97.0 10.0 3.88 1.0 0.68 0.24 13 8.0
+LAMP 97.0 22.0 2.9 1.0 0.68 0.24 13 8.0
+LAMP 94.5 33.0 2.9 1.0 0.68 0.24 13 8.0
+LAMP 22.0 -17.2 -0.5 1.0 0.22 0.16 11 8.0
+LAMP 30.0 -17.2 -0.5 1.0 0.22 0.16 11 8.0
+LAMP 38.0 -17.2 -0.5 1.0 0.22 0.16 11 8.0
+LAMP 46.0 -17.2 -0.5 1.0 0.22 0.16 11 8.0
+LAMP 54.0 -17.2 -0.5 1.0 0.22 0.16 11 8.0
+LAMP 53.0 -9.0 0.93 0.8 0.95 0.8 7 8.0
+LAMP 82.0 -23.5 2.58 1.0 0.78 0.38 16 8.0
+LAMP 79.5 -20.0 2.52 1.0 0.78 0.38 9 8.0
+LAMP 52.0 18.0 3.13 0.6 0.42 1.0 8 8.9
+LAMP 62.0 12.0 2.7 0.6 0.42 1.0 8 8.9
+LAMP 80.0 22.0 3.0 0.6 0.42 1.0 8 8.9
+LAMP 86.0 10.0 4.09 0.6 0.42 1.0 8 8.9
+LAMP 68.0 31.5 5.6 1.0 0.2 0.16 34 8.9
+LAMP -1.0 13.0 3.15 1.0 0.62 0.48 9 8.0
+LAMP 0.0 22.0 3.6 1.0 0.62 0.48 9 8.0
+LAMP 11.0 23.0 3.65 1.0 0.62 0.48 9 8.0
+LAMP 36.0 -34.8 3.54 0.75 0.85 0.8 8 8.0
+LAMP 46.0 -34.8 2.85 0.75 0.85 0.8 8 8.0
+LAMP 0.0 83.5 11.169 1.0 0.55 0.2 30 8.9
