@@ -21,8 +21,8 @@ RUN=6.; DASH=12.9
 if __name__=="__main__":
     G=graph(); GD=graph(dash=True); GR=graph(roots=True,dash=True)
     B=np.bincount(connected_components(G,directed=False)[1]); print("pieces",sorted(B)[::-1][:6],"floor m2",int(W.sum()*C*C))
-    SP={"Attack":(0,-108),"Defend":(0,96)}; TO={"A statue":(-64,14),"Ramp top":(-62,-6),"Passage end":(-41,0),"Aqueduct end":(-40,18.5),"A steps":(-56,44),"Gallery":(-93,15),"Gatehouse S":(-3,9),"Gatehouse N":(12,36),"Middle":(2,-14),"Balcony":(41,17),"B statue":(70,12),"Wheel mouth":(71,-3),"Drain out":(54,-2),"B steps":(68,41),"Tunnel end":(90,40),"Street":(0,57)}
+    SP={"South":(0,-100),"North":(0,104)}; TO={"A":(-62,3),"B":(67,0),"Middle":(-5,0),"Ramp top":(-62,-18),"Passage end":(-41,-4),"Aqueduct end":(-40,12.5),"A steps":(-56,31),"Gallery":(-93,8),"Gatehouse S":(0,26),"Hall":(0,48),"Balcony":(41,10),"Wheel mouth":(75,-14),"Drain out":(57,-16),"B steps":(68,31),"Tunnel end":(88,33)}
     D={k:(dijkstra(G,indices=at(p)),dijkstra(GD,indices=at(p)),dijkstra(GR,indices=at(p))) for k,p in SP.items()}
     print(f"{'':14s} {'attack run':>10s} {'dash':>6s} {'roots cut':>9s} | {'defend run':>10s} {'dash':>6s} {'edge':>6s}")
-    for n,p in TO.items(): a=[D['Attack'][i][at(p)] for i in range(3)]; d=[D['Defend'][i][at(p)] for i in range(3)]; print(f"{n:14s} {a[0]/RUN:10.1f} {a[1]/DASH:6.1f} {a[2]/RUN:9.1f} | {d[0]/RUN:10.1f} {d[1]/DASH:6.1f} {(a[2]-d[2])/RUN:6.1f}")
-    s=dijkstra(GR,indices=at((-64,14))); print("A to B run %.1f dash %.1f; back %.1f"%(s[at((70,12))]/RUN,s[at((70,12))]/DASH,dijkstra(GR,indices=at((70,12)))[at((-64,14))]/RUN))
+    for n,p in TO.items(): a=[D['South'][i][at(p)] for i in range(3)]; d=[D['North'][i][at(p)] for i in range(3)]; print(f"{n:14s} {a[0]/RUN:10.1f} {a[1]/DASH:6.1f} {a[2]/RUN:9.1f} | {d[0]/RUN:10.1f} {d[1]/DASH:6.1f} {(a[2]-d[2])/RUN:6.1f}")
+    s=dijkstra(GR,indices=at((-62,3))); print("A to B run %.1f dash %.1f; back %.1f"%(s[at((67,0))]/RUN,s[at((67,0))]/DASH,dijkstra(GR,indices=at((67,0)))[at((-62,3))]/RUN))

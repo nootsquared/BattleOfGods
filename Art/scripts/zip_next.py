@@ -9,7 +9,11 @@ NOTE="""BATTLE OF GODS (test build)
    The first time you host, Windows asks about the network. Allow private networks.
 
 PLAY TOGETHER
-Press Play. Host shows a five-letter code. Friends press Play, Join with code, and type it. Or they open Nearby lobbies and click yours.
+Press Online, then Custom game, then Host. You get a five-letter code. Friends go to Online, Custom game, Join with code, and type it. Or they open Nearby lobbies and click yours.
+On your own: press Solo, pick the map and how many bots, and Start.
+
+THE MAP
+Two golden totems, A and B. Stand at one to take it. Knock out the other side, or hold more totems when the clock runs out. Level means overtime: the golden wall closes in and the first side to hold both wins. Hold M for the map.
 Everyone needs the same version of the game.
 
 CONTROLS

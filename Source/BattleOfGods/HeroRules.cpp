@@ -1,4 +1,5 @@
 #include "HeroRules.h"
+#include "HeroTotem.h"
 #include "HeroCast.h"
 #include "HeroCharacter.h"
 #include "HeroFoe.h"
@@ -6,12 +7,14 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
+#include "ProfilingDebugging/CsvProfiler.h"
+CSV_DECLARE_CATEGORY_EXTERN(Hero);
 
 #define T_(x) TEXT(x)
 const FRuleInfo& FHeroRules::Info(int32 i)
 {
 	static const FRuleInfo L[RuleN] = {
-		{ T_("Map"), 2, 1, { T_("Barrow"), T_("Colosseum") } },
+		{ T_("Map"), 2, 0, { T_("Under the Floor"), T_("Colosseum") } },
 		{ T_("Bots on your side"), 5, 0, { T_("None"), T_("1"), T_("2"), T_("3"), T_("4") } },
 		{ T_("Bots against you"), 6, 1, { T_("None"), T_("1"), T_("2"), T_("3"), T_("4"), T_("5") } },
 		{ T_("Your bots are"), 4, 1, { T_("Easy"), T_("Normal"), T_("Hard"), T_("Brutal") } },
@@ -41,7 +44,7 @@ const FRuleInfo& FHeroRules::Info(int32 i)
 		{ T_("Dashes"), 4, 2, { T_("None"), T_("One"), T_("Two"), T_("Endless") } },
 		{ T_("A dash is back in"), 4, 1, { T_("1 second"), T_("2 seconds"), T_("3 seconds"), T_("5 seconds") } },
 		{ T_("Gravity"), 2, 0, { T_("Normal"), T_("Low") } },
-		{ T_("A round is won by"), 2, 0, { T_("Waking a statue"), T_("Last side standing") } } };
+		{ T_("A round is won by"), 2, 0, { T_("Stealing the totems"), T_("Last side standing") } } };
 	return L[FMath::Clamp(i, 0, RuleN - 1)];
 }
 #undef T_
@@ -60,7 +63,7 @@ float FHeroRules::Wait() const { static const float L[] = { 2.f, 1.f, .5f, .33f,
 float FHeroRules::HeatSecs() const { static const float L[] = { 2.f, 3.f, 4.f, 6.f }; return Of_(L, (*this)[RHeatSecs]); }
 float FHeroRules::ShieldSecs() const { static const float L[] = { 2.f, 5.f, 8.f, 12.f }; return Of_(L, (*this)[RShieldBack]); }
 float FHeroRules::DashSecs() const { static const float L[] = { 1.f, 2.f, 3.f, 5.f }; return (*this)[RDash] == 3 ? .1f : Of_(L, (*this)[RDashBack]); }
-float FHeroRules::Limit() const { static const float L[] = { 0.f, 60.f, 120.f, 180.f, 300.f, 600.f }; if (Wakes() && Rounds() && !(*this)[RTime]) return 105.f; return Of_(L, (*this)[RTime]); }
+float FHeroRules::Limit() const { static const float L[] = { 0.f, 60.f, 120.f, 180.f, 300.f, 600.f }; if (Totems() && !(*this)[RTime]) return 120.f; return Of_(L, (*this)[RTime]); }
 int32 FHeroRules::Goal() const { static const int32 L[] = { 0, 1, 3, 5, 7, 10, 15, 25 }; return L[FMath::Clamp((*this)[RTo], 0, 7)]; }
 float FHeroRules::Back() const { static const float L[] = { 0.f, 3.f, 6.f, 10.f }; return Of_(L, (*this)[RBack]); }
 int32 FHeroRules::KindOf(int32 C)
@@ -70,8 +73,8 @@ int32 FHeroRules::KindOf(int32 C)
 bool FHeroRules::Bans(int32 C) const { const int32 k = KindOf(C); return k >= 0 && !(*this)[RKind0 + k]; }
 
 // ------------------------------------------------------------------ the match itself
-AHeroState::AHeroState() { PrimaryActorTick.bCanEverTick = true; SetNetUpdateFrequency(30.f); Woken[0] = Woken[1] = 0.f; Points[0] = Points[1] = 0; }
-void AHeroState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const { Super::GetLifetimeReplicatedProps(OutLifetimeProps); DOREPLIFETIME(AHeroState, Rules); DOREPLIFETIME(AHeroState, Points); DOREPLIFETIME(AHeroState, Round); DOREPLIFETIME(AHeroState, Turn); DOREPLIFETIME(AHeroState, Stage); DOREPLIFETIME(AHeroState, Won); DOREPLIFETIME(AHeroState, Till); DOREPLIFETIME(AHeroState, Shut); DOREPLIFETIME(AHeroState, Atk); DOREPLIFETIME(AHeroState, Woken); DOREPLIFETIME(AHeroState, Risen); DOREPLIFETIME(AHeroState, RiseAt); DOREPLIFETIME(AHeroState, Lulled); DOREPLIFETIME(AHeroState, Fought); }
+AHeroState::AHeroState() { PrimaryActorTick.bCanEverTick = true; SetNetUpdateFrequency(30.f); Grab[0] = Grab[1] = 0.f; TotAt[0] = TotAt[1] = FVector::ZeroVector; Points[0] = Points[1] = 0; }
+void AHeroState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const { Super::GetLifetimeReplicatedProps(OutLifetimeProps); DOREPLIFETIME(AHeroState, Rules); DOREPLIFETIME(AHeroState, Points); DOREPLIFETIME(AHeroState, Round); DOREPLIFETIME(AHeroState, Turn); DOREPLIFETIME(AHeroState, Stage); DOREPLIFETIME(AHeroState, Began); DOREPLIFETIME(AHeroState, Lasted); DOREPLIFETIME(AHeroState, Won); DOREPLIFETIME(AHeroState, Till); DOREPLIFETIME(AHeroState, Shut); DOREPLIFETIME(AHeroState, Atk); DOREPLIFETIME(AHeroState, Held); DOREPLIFETIME(AHeroState, TotAt); DOREPLIFETIME(AHeroState, Grab); DOREPLIFETIME(AHeroState, GrabBy); DOREPLIFETIME(AHeroState, OverAt); DOREPLIFETIME(AHeroState, LiftUp); DOREPLIFETIME(AHeroState, LiftT); DOREPLIFETIME(AHeroState, Felled); DOREPLIFETIME(AHeroState, FellT); }
 AHeroState* AHeroState::Get(const UObject* O) { const UWorld* W = O ? O->GetWorld() : nullptr; return W ? W->GetGameState<AHeroState>() : nullptr; }
 const FHeroRules& AHeroState::Of(const UObject* O) { static const FHeroRules Usual; const AHeroState* S = Get(O); return S ? S->Rules : Usual; }
 // two sides looking at each other across the sand, farther apart the more of them there are
@@ -84,55 +87,87 @@ void AHeroState::Go(uint8 S, float Secs) { Stage = S; Till = Secs > 0.f ? float(
 // ---- what stands and moves in Barrow
 void AHeroState::Harm(int32 i, float Dmg, const FVector& At, const FVector& Way)
 {
-	if (AHeroMap* M = AHeroMap::Get(GetWorld())) M->Struck(i, At, Way); if (!HasAuthority() || i < 0 || i > 3 || !(Shut & (1 << i))) return; ThingHp[i] -= Dmg; if (ThingHp[i] <= 0.f) { Shut &= ~(1 << i); PullAt[i] = 1e9f; ForceNetUpdate(); UE_LOG(LogTemp, Display, TEXT("HERO map: thing %d broken"), i); }
+	if (AHeroMap* M = AHeroMap::Get(GetWorld())) M->Struck(i, At, Way); if (i == FBarrow::Pillar && HasAuthority() && !Felled && Stage == SFight) { PostHp -= FMath::Min(Dmg, 16.f); if (PostHp <= 0.f) { Felled = Way.X >= 0. ? 1 : 2; FellT = float(GetServerWorldTimeSeconds()); bCrushed = false; ForceNetUpdate(); UE_LOG(LogTemp, Display, TEXT("HERO map: the Pillar falls %d"), Felled); } return; } if (!HasAuthority() || i < 0 || i > 3 || !(Shut & (1 << i))) return; ThingHp[i] -= Dmg; if (ThingHp[i] <= 0.f) { Shut &= ~(1 << i); PullAt[i] = 1e9f; ForceNetUpdate(); UE_LOG(LogTemp, Display, TEXT("HERO map: thing %d broken"), i); }
 }
 void AHeroState::Pull(int32 i)
 {
 	// a chain drops its gate or lifts it; a broken gate stays broken until the next round
 	const float N = float(GetServerWorldTimeSeconds()); if (!HasAuthority() || i < 2 || i > 3 || N - PullAt[i] < 1.2f) return; PullAt[i] = N; Shut ^= 1 << i; ForceNetUpdate();
 }
-/** who starts where: attackers at the ship, defenders at the cairn; the sides change over halfway */
+/** who starts where: one side in the south, one in the north; they change over halfway */
 void AHeroState::Seats()
 {
-	if (!FBarrow::bOn) return; const int32 G = Rules.Goal(), Half = G > 1 ? G - 1 : 3; Atk = Rules.Wakes() ? uint8((FMath::Max(Round, 1) - 1)/Half%2) : 0; int32 k[2] = {}; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed) { const int32 t = I->Team ? 1 : 0, s = t == Atk ? 0 : 1; I->Home = FBarrow::Spawn(s, k[t]++) + FVector(0, 0, 94); I->HomeYaw = s ? 180.f : 0.f; }
+	if (!FBarrow::bOn) return; const int32 G = Rules.Goal(), Half = G > 1 ? G - 1 : 3; Atk = FBarrow::bOn ? uint8((FMath::Max(Round, 1) - 1)/Half%2) : 0; int32 k[2] = {}; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed) { const int32 t = I->Team ? 1 : 0, s = t == Atk ? 0 : 1; I->Home = FBarrow::Spawn(s, k[t]++) + FVector(0, 0, 94); I->HomeYaw = s ? 180.f : 0.f; }
+}
+int32 AHeroState::Has(int32 Side) const { int32 n = 0; for (int i = 0; i < 2; i++) if (const AHeroCharacter* H = Held[i]) if (!H->bDown && !H->bAway && (H->Team ? 1 : 0) == Side) n++; return n; }
+/** he puts down what he carries, or it falls from him */
+void AHeroState::LetGo(AHeroCharacter* Who)
+{
+	if (!HasAuthority() || !Who) return; int32 n = 0; for (int i = 0; i < 2; i++) if (Held[i] == Who) { Held[i] = nullptr; GrabBy[i] = nullptr; Grab[i] = 0.f; LockT[i] = .9f; FVector P = Who->GetActorLocation() + (n++ ? FVector(130, 0, 0) : FVector::ZeroVector); if (!FBarrow::Walk(P) || FBarrow::Pit(P)) P = FBarrow::Near(P); P.Z = FBarrow::Ground(P); TotAt[i] = P; UE_LOG(LogTemp, Display, TEXT("HERO totem: %s dropped by %s"), i ? TEXT("B") : TEXT("A"), *Who->Called()); } if (n) ForceNetUpdate();
 }
 /** true when the round is over because of them */
-bool AHeroState::Statues(float Dt, const int32 (&Up)[2])
+bool AHeroState::Totems(float Dt, const int32 (&Up)[2])
 {
-	const float N = float(GetServerWorldTimeSeconds()); const int32 D = 1 - Atk; int32 By[2][2] = {}; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bDown) for (int i = 0; i < 2; i++) { const FVector S = FBarrow::Statue(i), P = I->GetActorLocation(); if (FVector::Dist2D(S, P) < Reach && FMath::Abs(P.Z - S.Z) < 320.) By[i][I->Team ? 1 : 0]++; } Fought = 0;
-	if (Risen < 0)
+	const float N = float(GetServerWorldTimeSeconds());
+	for (int i = 0; i < 2; i++)
 	{
-		for (int i = 0; i < 2; i++) { const bool a = By[i][Atk] > 0, d = By[i][D] > 0; if (a && d) { Fought |= 1 << i; continue; } Woken[i] = FMath::Clamp(Woken[i] + (a ? Dt/WakeSecs : -Dt/(WakeSecs*3.f)), 0.f, 1.f); if (Woken[i] >= 1.f) { Risen = int8(i); RiseAt = N + RiseSecs; Lulled = 0.f; Till = 0.f; ForceNetUpdate(); UE_LOG(LogTemp, Display, TEXT("HERO statue: %d awake, round %d"), i, Round); return false; } }
-		if (!Up[Atk] || (Till > 0.f && N >= Till && Woken[0] <= 0.f && Woken[1] <= 0.f)) { UE_LOG(LogTemp, Display, TEXT("HERO statue: held, attackers up %d"), Up[Atk]); End(uint8(D)); return true; } if (!Up[D]) { if ((Fell += Dt) > .8f) { End(Atk); return true; } } else Fell = 0.f; return false;
+		if (Held[i]) { if (!IsValid(Held[i]) || Held[i]->bAway || Held[i]->bDown) { if (IsValid(Held[i])) LetGo(Held[i]); else { Held[i] = nullptr; TotAt[i] = FBarrow::Near(TotAt[i]); TotAt[i].Z = FBarrow::Ground(TotAt[i]); } ForceNetUpdate(); } else TotAt[i] = Held[i]->GetActorLocation(); continue; }
+		// the wall sweeps a totem nobody has taken along with it
+		if (OverAt != 0.f && Ago(OverAt) > PourSecs) { const float r = Ring(); if (TotAt[i].Size2D() > r - 180.f) { FVector q = FBarrow::Near(TotAt[i].GetSafeNormal2D()*FMath::Max(420.f, r - 700.f) + FVector(0, 0, FBarrow::Z0)); if (q.Size2D() > r - 200.f) q = FBarrow::Near(TotAt[i].GetSafeNormal2D()*FMath::Max(420.f, r - 1600.f) + FVector(0, 0, FBarrow::Z0)); q.Z = FBarrow::Ground(q); TotAt[i] = q; Grab[i] = 0.f; } }
+		LockT[i] = FMath::Max(0.f, LockT[i] - Dt); AHeroCharacter* W = nullptr; float Bd = Reach; bool bS[2] = {}; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bDown && I->TossT < 0.f) { const FVector P = I->GetActorLocation(); const float d = float(FVector::Dist2D(P, TotAt[i])); if (d > Reach || FMath::Abs(P.Z - 90. - TotAt[i].Z) > 230.) continue; bS[I->Team ? 1 : 0] = true; if (*I == GrabBy[i] ? d - 60.f < Bd : d < Bd) { Bd = d; W = *I; } }
+		if (!W || LockT[i] > 0.f) { GrabBy[i] = nullptr; Grab[i] = FMath::Max(0.f, Grab[i] - Dt*3.f); continue; } if (bS[0] && bS[1]) { Grab[i] = FMath::Max(0.f, Grab[i] - Dt*.4f); continue; } if (GrabBy[i] != W) { GrabBy[i] = W; Grab[i] = 0.f; }
+		const bool bHome = FVector::Dist2D(TotAt[i], FBarrow::Statue(i)) < 60.f; Grab[i] += Dt/(bHome ? .85f : .40f); if (Grab[i] >= 1.f) { Grab[i] = 0.f; GrabBy[i] = nullptr; Held[i] = W; W->Took++; ForceNetUpdate(); UE_LOG(LogTemp, Display, TEXT("HERO totem: %s taken by %s of side %d, round %d"), i ? TEXT("B") : TEXT("A"), *W->Called(), W->Team, Round); }
 	}
-	// it is getting up: nothing but the defenders' hands on it, or its own time, ends this now
-	{ const bool a = By[Risen][Atk] > 0, d = By[Risen][D] > 0; if (a && d) Fought |= 1 << Risen; else Lulled = FMath::Clamp(Lulled + (d ? Dt/LullSecs : -Dt/(LullSecs*2.f)), 0.f, 1.f); }
-	if (Lulled >= 1.f) { UE_LOG(LogTemp, Display, TEXT("HERO statue: put back to sleep")); End(uint8(D)); return true; } if (N >= RiseAt || !Up[D]) { UE_LOG(LogTemp, Display, TEXT("HERO statue: risen, defenders up %d"), Up[D]); End(Atk); return true; } return false;
+	// nobody left on one side: over, whatever anyone is carrying
+	if (!Up[0] || !Up[1]) { if ((Fell += Dt) > .8f) { UE_LOG(LogTemp, Display, TEXT("HERO round: %d over by fall, %d to %d up"), Round, Up[0], Up[1]); End(Up[0] ? 0 : Up[1] ? 1 : 2); return true; } } else Fell = 0.f;
+	const int32 a = Has(0), b = Has(1); if (OverAt != 0.f) { if (a >= 2 || b >= 2) { UE_LOG(LogTemp, Display, TEXT("HERO round: %d over by two totems after %.0f s of overtime"), Round, Ago(OverAt)); End(a >= 2 ? 0 : 1); return true; } }
+	else if (Till > 0.f && N >= Till && Up[0] && Up[1]) { if (a != b) { UE_LOG(LogTemp, Display, TEXT("HERO round: %d over by the clock, %d to %d totems"), Round, a, b); End(a > b ? 0 : 1); return true; } OverAt = N; Till = 0.f; ForceNetUpdate(); UE_LOG(LogTemp, Display, TEXT("HERO round: %d overtime at %d to %d totems"), Round, a, b); }
+	return false;
 }
-void AHeroState::Fresh() { if (HasAuthority()) { Woken[0] = Woken[1] = 0.f; Risen = -1; RiseAt = Lulled = 0.f; Fought = 0; Shut = 3; ThingHp[0] = ThingHp[1] = 9.f; ThingHp[2] = ThingHp[3] = 14.f; for (float& p : PullAt) p = -9.f; ForceNetUpdate(); } }
+/** the lifts and the Pillar */
+void AHeroState::Machines(float Dt)
+{
+	const float N = float(GetServerWorldTimeSeconds()); if (N - LiftT > 4.f) { const int32 d = 1 - LiftUp; const FVector L = FBarrow::LiftAt(d); bool b = false; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bDown) { const FVector P = I->GetActorLocation() - L; if (FMath::Abs(P.X) < 270. && FMath::Abs(P.Y) < 270. && P.Z < 190. && P.Z > 0.) b = true; } StandT = b ? StandT + Dt : 0.f; if (StandT > .35f) { StandT = 0.f; LiftUp = uint8(d); LiftT = N; ForceNetUpdate(); } }
+	// -MapTest: ride a lift, work the gates, break the cracks and fell the Pillar, and say what happened
+	static const bool bTry = FParse::Param(FCommandLine::Get(), TEXT("MapTest")); if (bTry && Stage == SFight) { static float Tt = 0.f; static int32 St_ = 0; const float Was = Tt; Tt += Dt; AHeroCharacter* M_ = nullptr; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (I->IsPlayerControlled()) M_ = *I; auto At_ = [&](float t) { return Was < t && Tt >= t; }; auto Say_ = [&](const TCHAR* W) { UE_LOG(LogTemp, Display, TEXT("HERO try: %s, lift %d, shut %d, felled %d, me at %.0f"), W, LiftUp, Shut, Felled, M_ ? float(M_->GetActorLocation().Z) : 0.f); };
+		if (M_ && At_(1.f)) { M_->SetActorLocation(FBarrow::LiftAt(1 - LiftUp) + FVector(0, 0, 96)); Say_(TEXT("on the low lift")); } if (At_(1.3f)) Say_(TEXT("standing")); if (At_(4.f)) Say_(TEXT("after the ride")); if (At_(5.f)) { Pull(2); Pull(3); Say_(TEXT("both chains pulled")); } if (At_(8.f)) { Pull(2); Pull(3); Say_(TEXT("pulled again")); } for (int k = 0; k < 4; k++) if (At_(10.f + k)) { Harm(k, 20.f, FBarrow::Mid(k), FVector(1, 0, 0)); Say_(TEXT("struck")); } if (Tt > 15.f && !Felled && int(Tt*4.f) != int(Was*4.f)) { Harm(FBarrow::Pillar, 16.f, FBarrow::LiftAt(0), FVector(1, 0, 0)); Say_(TEXT("struck the Pillar")); } }
+	if (Felled && !bCrushed && N - FellT > 1.72f) { bCrushed = true; const double s = Felled == 1 ? 1. : -1.; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bDown) { const FVector P = I->GetActorLocation(); const double y = P.X*s; if (y > 150. && y < 2750. && FMath::Abs(P.Y) < 430. && P.Z < FBarrow::Z0 + 700.) { FHeroHit H; H.Damage = FMath::Abs(P.Y) < 260. ? 60.f : 22.f; H.bHeavy = H.bNoBlock = true; H.Pal = PalStone; H.Cast = CQuake; H.From = FVector(P.X, 0, P.Z); H.Push = FVector(0, P.Y >= 0 ? 1150. : -1150., 520.); I->Resolve(H); } } }
+}
+void AHeroState::Fresh() { if (HasAuthority()) { const float N = float(GetServerWorldTimeSeconds()); for (int i = 0; i < 2; i++) { Held[i] = GrabBy[i] = nullptr; Grab[i] = LockT[i] = 0.f; TotAt[i] = FBarrow::Statue(i); } OverAt = 0.f; Felled = 0; FellT = -99.f; PostHp = 40.f; LiftUp = 1; LiftT = N - 99.f; Shut = 3; ThingHp[0] = ThingHp[1] = 9.f; ThingHp[2] = ThingHp[3] = 16.f; for (float& p : PullAt) p = -9.f; ForceNetUpdate(); } }
 /** every machine lays the map out for itself, as soon as it knows which one it is */
 void AHeroState::Lay()
 {
 	const bool bWant = Stage != SOff && Rules[RMap] == 0; if (bWant != bLaid) { bLaid = bWant; if (AHeroMap* M = AHeroMap::Get(GetWorld(), bWant)) M->Show(bWant); Seen = Shut; if (AHeroMap* M = AHeroMap::Get(GetWorld())) for (int i = 0; i < 4; i++) M->Set(i, (Shut >> i) & 1, true); }
-	if (bLaid) if (AHeroMap* M = AHeroMap::Get(GetWorld())) for (int i = 0; i < 2; i++) M->Wake(i, Risen == i ? .35f + .65f*FMath::Clamp(1.f - (RiseAt - float(GetServerWorldTimeSeconds()))/RiseSecs, 0.f, 1.f) : Woken[i]*.35f, Risen == i);
+	if (AHeroTotems* A = AHeroTotems::Get(GetWorld(), bLaid)) A->Show(bLaid && FBarrow::bOn);
+	if (bLaid) if (AHeroMap* M = AHeroMap::Get(GetWorld())) { for (int i = 0; i < 2; i++) M->Wake(i, !Held[i] && FVector::Dist2D(TotAt[i], FBarrow::Statue(i)) < 60.f ? 1.f : 0.f, false); const float k = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(Ago(LiftT)/1.5f, 0.f, 1.f)); M->Raise(LiftUp ? 1.f - k : k, LiftUp ? k : 1.f - k); M->Fell(Felled, Ago(FellT)); if (LiftT != LiftWas) { LiftWas = LiftT; if (Ago(LiftT) < 1.f) for (int i = 0; i < 2; i++) M->Play(TEXT("LiftRun"), FBarrow::LiftAt(i), 1.f, i ? 1.f : .94f, 70.f); } }
 	if (bLaid && Seen != Shut) { if (AHeroMap* M = AHeroMap::Get(GetWorld())) for (int i = 0; i < 4; i++) if ((Seen ^ Shut) & (1 << i)) M->Set(i, (Shut >> i) & 1, false); Seen = Shut; }
 }
 void AHeroState::Off() { if (Stage != SOff) Go(SOff, 0.f); }
 void AHeroState::Begin(AHeroCharacter* P)
 {
-	if (!P || !HasAuthority()) return; Stage = SReady; Lay(); const int32 Most = FMath::Max(Rules[RMates] + (Rules[RYou] ? 0 : 1), Rules[RFoes]); P->PlaceAt(Seat(0, 0, Most, P->GetActorLocation().Z), 0.f); AHeroFoe::Fill(P, false); Points[0] = Points[1] = 0; Round = 0; Won = 2; Next();
+	if (!P || !HasAuthority()) return; Stage = SReady; Lay(); const int32 Most = FMath::Max(Rules[RMates] + (Rules[RYou] ? 0 : 1), Rules[RFoes]); P->PlaceAt(Seat(0, 0, Most, P->GetActorLocation().Z), 0.f); AHeroFoe::Fill(P, false); Points[0] = Points[1] = 0; Round = 0; Won = 2; Began = float(GetServerWorldTimeSeconds()); Next();
 }
-void AHeroState::Open() { Stage = SReady; Lay(); Points[0] = Points[1] = 0; Round = 0; Won = 2; Next(); }
-void AHeroState::Again() { for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) { I->Downs = I->Outs = I->Dealt = 0; } Open(); }
+void AHeroState::Open() { Began = float(GetServerWorldTimeSeconds()); Stage = SReady; Lay(); Points[0] = Points[1] = 0; Round = 0; Won = 2; Next(); }
+void AHeroState::Again() { for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) { I->Downs = I->Outs = I->Dealt = I->Took = 0; } Open(); }
 // everybody comes down out of the light again, whole, on his own side
 void AHeroState::Next()
 {
 	Fresh(); Round++; Seats(); for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) { AHeroCharacter* H = *I; if (H->bAway || H->bWait || H->bPosed) continue; if (H->Net()) H->MultiRise(H->Home, H->HomeYaw); else { H->PlaceAt(H->Home, H->HomeYaw); H->Rise(); if (AHeroFoe* F = Cast<AHeroFoe>(H)) F->Fresh(); } } Go(SReady, 3.4f);
 }
-void AHeroState::End(uint8 W) { Won = W; if (W < 2) Points[W]++; Go(SOver, 3.8f); }
-void AHeroState::Downed(AHeroCharacter* Who) { if (HasAuthority() && Who && Stage == SFight && !Rules.Rounds()) { Points[Who->Team ? 0 : 1]++; ForceNetUpdate(); } }
-void AHeroState::Tick(float Dt)
+void AHeroState::Podium(FVector& C, float& Yaw) { if (FBarrow::bOn) { C = FBarrow::W(-66, 3, 0); C.Z = FBarrow::Ground(C); Yaw = 90.f; } else { C = FVector(0, 0, 0); Yaw = 0.f; } }
+// the match is over: the winners come down out of the light once more, side by side, in front of everybody; the others out of sight
+void AHeroState::Final()
 {
+	Lasted = float(GetServerWorldTimeSeconds()) - Began; for (int i = 0; i < 2; i++) { Held[i] = GrabBy[i] = nullptr; Grab[i] = 0.f; TotAt[i] = FBarrow::Statue(i); } OverAt = 0.f; FVector C; float Yw; Podium(C, Yw); const FVector F = FRotator(0, Yw, 0).Vector(), S(-F.Y, F.X, 0); TArray<AHeroCharacter*> In; int32 Lo = 0;
+	for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed && (Won == 2 || (I->Team ? 1 : 0) == Won)) In.Add(*I); In.Sort([](const AHeroCharacter& a, const AHeroCharacter& b) { return a.Took*60.f + a.Downs*70.f + a.Dealt > b.Took*60.f + b.Downs*70.f + b.Dealt; });
+	auto Put = [&](AHeroCharacter* H, FVector P) { P.Z = H->GetActorLocation().Z; if (FBarrow::bOn) P.Z = FBarrow::Ground(P) + 94.; if (H->Net()) H->MultiRise(P, Yw); else { H->PlaceAt(P, Yw); H->Rise(); if (AHeroFoe* B = Cast<AHeroFoe>(H)) B->Fresh(); } };
+	for (int32 k = 0; k < In.Num(); k++) { const int32 j = k%5, r = k/5; const float x = ((j + 1)/2)*(j%2 ? -1.f : 1.f)*205.f, b = ((j + 1)/2)*48.f + r*230.f; Put(In[k], C + S*x - F*b); }
+	for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed && !In.Contains(*I)) Put(*I, C - F*(FBarrow::bOn ? -12500. : 5200.) + S*(Lo++*220. - 440.)); Go(SEnd, 0.f);
+}
+void AHeroState::End(uint8 W) { Won = W; if (W < 2) Points[W]++; Go(SOver, 3.8f); }
+void AHeroState::Downed(AHeroCharacter* Who) { LetGo(Who); if (HasAuthority() && Who && Stage == SFight && !Rules.Rounds()) { Points[Who->Team ? 0 : 1]++; ForceNetUpdate(); } }
+void AHeroState::Tick(float Dt)
+{ CSV_SCOPED_TIMING_STAT(Hero, Rules);
 	Super::Tick(Dt); Lay(); if (!HasAuthority() || Stage == SOff) return; const float N = float(GetServerWorldTimeSeconds());
 	// alone, a menu stops the clock
 	if (GetNetMode() == NM_Standalone) if (const APlayerController* PC = GetWorld()->GetFirstPlayerController()) if (const AHeroCharacter* P = Cast<AHeroCharacter>(PC->GetPawn())) { if (P->bPosed) { Off(); return; } if (P->bMenu && Stage != SEnd) { if (Till > 0.f) Till += Dt; return; } }
@@ -141,13 +176,13 @@ void AHeroState::Tick(float Dt)
 	if (Stage == SReady) { if (N >= Till) Go(SFight, Rules.Limit()); }
 	else if (Stage == SFight)
 	{
-		const bool bTime = Till > 0.f && N >= Till; if (Rules.Wakes() && FBarrow::bOn && Rules.Rounds()) { if (In[0] && In[1]) Statues(Dt, Up); }
+		const bool bTime = Till > 0.f && N >= Till; if (FBarrow::bOn) Machines(Dt); if (Rules.Totems() && FBarrow::bOn) { if (In[0] && In[1]) Totems(Dt, Up); }
 		else if (Rules.Rounds())
 		{
 			// a breath after the last one falls, in case both go down together
 			if (In[0] && In[1] && (!Up[0] || !Up[1])) { if ((Fell += Dt) > .8f) End(Up[0] ? 0 : Up[1] ? 1 : 2); } else { Fell = 0.f; if (bTime) End(Up[0] != Up[1] ? More(float(Up[0]), float(Up[1])) : More(Hp[0], Hp[1])); }
 		}
-		else if (bTime || (Rules.Goal() && FMath::Max(Points[0], Points[1]) >= Rules.Goal())) { Won = More(float(Points[0]), float(Points[1])); Go(SEnd, 0.f); }
+		else if (bTime || (Rules.Goal() && FMath::Max(Points[0], Points[1]) >= Rules.Goal())) { Won = More(float(Points[0]), float(Points[1])); Final(); }
 	}
-	else if (Stage == SOver && N >= Till) { if (Rules.Goal() && FMath::Max(Points[0], Points[1]) >= Rules.Goal()) { Won = More(float(Points[0]), float(Points[1])); Go(SEnd, 0.f); } else Next(); }
+	else if (Stage == SOver && N >= Till) { if (Rules.Goal() && FMath::Max(Points[0], Points[1]) >= Rules.Goal()) { Won = More(float(Points[0]), float(Points[1])); Final(); } else Next(); }
 }

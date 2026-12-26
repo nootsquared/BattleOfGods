@@ -45,3 +45,6 @@ Art/map/*.npz
 Art/map/plan_raw.png
 Art/scripts/_*
 Art/under/shots/
+Art/under/fbx/
+Art/under/shots/
+Art/under/_*.py

@@ -9,7 +9,7 @@ class UInstancedStaticMeshComponent; class UStaticMeshComponent; class UStaticMe
 /** the plan of the map, read once from Content/Barrow/Data/barrow.bin. All world positions are centimetres; the plan's east is the world's Y, its north the world's X */
 struct BATTLEOFGODS_API FBarrow
 {
-	enum EThing : int32 { RootsB, RootsS, GateJ, GateL, ThingN };        // two walls of roots, two gates
+	enum EThing : int32 { RootsB, RootsS, GateJ, GateL, ThingN, Pillar = 4 }; static FVector LiftAt(int32 i);        // two walls of roots, two gates
 	static constexpr float Z0 = -880.f; static bool bOn;                  // on while people fight in it
 	static bool Load(); static FVector W(double E, double N, double Z = 0) { return FVector(N*100., E*100., Z*100. + Z0); }
 	/** the ground under a point; Flat when we are in the open arena */
@@ -36,10 +36,10 @@ public:
 	/** puts the garden into the arena or takes it out again */
 	void Show(bool bOn); bool Ready() const { return bBuilt; } static void Preload(); void Build();
 	/** the parts that move. Down 1: shut or grown, 0: open or gone */
-	/** a blow against roots or a gate: splinters, sparks, sound */ void Struck(int32 Thing, const FVector& At, const FVector& Way); static const TArray<FVector>& Chains(); void Set(int32 Thing, bool bShut, bool bSudden); void Wake(int32 i, float K, bool bAwake); void HitField(const FVector& P, float Power);
-	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Things; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Gods;
+	/** a blow against roots or a gate: splinters, sparks, sound */ void Struck(int32 Thing, const FVector& At, const FVector& Way); static const TArray<FVector>& Chains(); void Set(int32 Thing, bool bShut, bool bSudden); void Wake(int32 i, float K, bool bAwake); static TArray<int32> LiftCells[2]; void Raise(float West, float East); void Fell(uint8 Way, float Since); void HitField(const FVector& P, float Power);
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Things; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Lifts; UPROPERTY() TArray<TObjectPtr<class UBoxComponent>> LiftBox; UPROPERTY() TArray<TObjectPtr<class UBoxComponent>> PostBox; UPROPERTY() TObjectPtr<UStaticMeshComponent> Column; float LiftK[2] = { -1, -1 }; uint8 PostWay = 0; bool bLanded = false; TArray<TPair<int32, uint8>> PostWas;
 private:
-	struct FBit { FVector V; FRotator W; float T = 0.f, S = 1.f; }; TArray<FBit> BitM; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Bits; void Throw(const FString& Mesh, const FVector& At, const FVector& V, float Size); public: void Play(const FString& Name, const FVector& P, float Vol, float Pitch, float Range = 60.f); /** what a foot sounds like there */ void Step(const FVector& P, float Vol, bool bLand = false); void Flat(const TCHAR* Name, float Vol, float Pitch = 1.f); private:
+	struct FBit { FVector V; FRotator W; float T = 0.f, S = 1.f; }; TArray<FBit> BitM; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Bits; void Throw(const FString& Mesh, const FVector& At, const FVector& V, float Size); public: void Play(const FString& Name, const FVector& P, float Vol, float Pitch, float Range = 60.f); /** what a foot sounds like there */ void Step(const FVector& P, float Vol, bool bLand = false); void Flat(const TCHAR* Name, float Vol, float Pitch = 1.f); /** a looping voice somebody else moves about */ UAudioComponent* Hold(const TCHAR* Name, float Range); private:
 	struct FVoice { FString Name; FVector P; float V, R; int32 On = -1; }; TArray<FVoice> Voices, Shots; struct FBed { FString Name; float V, Now = 0.f; TSet<int32> Z; }; TArray<FBed> Beds; TMap<int32, TPair<FString, int32>> Feet; UPROPERTY() TArray<TObjectPtr<UAudioComponent>> BedC; UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; UPROPERTY() TMap<int32, TObjectPtr<USoundAttenuation>> Ranges; UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Deed;
 	USoundAttenuation* Range(float M); void Life(); void Hear(float Dt); float HearT = 0.f, FishT = 9.f, StirT = 100.f, HeartT = 0.f, Was[3] = {}; int32 Beat = -1, RisenWas = -1, Tick_ = -1; bool bRising[3] = {};
 	UPROPERTY() TArray<TObjectPtr<UInstancedStaticMeshComponent>> Many; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Whole; UPROPERTY() TObjectPtr<UStaticMeshComponent> Hull; UPROPERTY() TObjectPtr<UMaterialParameterCollection> Live; UPROPERTY() TArray<TObjectPtr<UAudioComponent>> Loops; UPROPERTY() TArray<TObjectPtr<AActor>> Sand; UPROPERTY() TArray<TObjectPtr<class UBoxComponent>> Blocks;

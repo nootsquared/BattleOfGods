@@ -3,7 +3,13 @@
 #include "Engine/SkeletalMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/CommandLine.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/Pawn.h"
+#include "Engine/World.h"
 #include "ProceduralMeshComponent.h"
+#include "ProfilingDebugging/CsvProfiler.h"
+CSV_DECLARE_CATEGORY_EXTERN(Hero);
 
 namespace
 {
@@ -65,7 +71,7 @@ void AHeroCape::Clear(TArray<FVector>& X) const
 }
 void AHeroCape::Step(float H, float T01)
 {
-	const int32 N = P.Num(); static TArray<FVector> O; O = P; const float Sp = BodyV.Size(); const FVector Fl(BodyV.X, BodyV.Y, 0); const FVector Tr = (Behind*140. - Fl).GetSafeNormal(1e-4, Behind), Across = FVector::UpVector ^ Tr;        // the way it trails, and across that
+	const int32 N = P.Num(); TArray<FVector>& O = O_; O = P; const float Sp = BodyV.Size(); const FVector Fl(BodyV.X, BodyV.Y, 0); const FVector Tr = (Behind*140. - Fl).GetSafeNormal(1e-4, Behind), Across = FVector::UpVector ^ Tr;        // the way it trails, and across that
 	const float Amp = 34.f + .07f*FMath::Min(Sp, 900.f);
 	for (int j = 1; j < NV; j++) for (int i = 0; i < NU; i++)
 	{
@@ -86,27 +92,36 @@ void AHeroCape::Step(float H, float T01)
 	}
 	const double Ih = 1./H; for (int32 k = NU; k < N; k++) { V[k] = (P[k] - O[k])*Ih; if (P[k].Z < Ground + 2.5) { V[k].X *= .9; V[k].Y *= .9; } }
 	// neighbours calm each other: takes out the buzz, leaves the wave
-	static TArray<FVector> S; S = V; for (int j = 1; j < NV; j++) for (int i = 0; i < NU; i++) { const int32 k = j*NU + i; const FVector m = (S[j*NU + FMath::Max(i - 1, 0)] + S[j*NU + FMath::Min(i + 1, NU - 1)] + S[(j - 1)*NU + i] + S[FMath::Min(j + 1, NV - 1)*NU + i])*.25; V[k] += (m - S[k])*FMath::Min(1., 38.*H); }
+	TArray<FVector>& S = S_; S = V; for (int j = 1; j < NV; j++) for (int i = 0; i < NU; i++) { const int32 k = j*NU + i; const FVector m = (S[j*NU + FMath::Max(i - 1, 0)] + S[j*NU + FMath::Min(i + 1, NU - 1)] + S[(j - 1)*NU + i] + S[FMath::Min(j + 1, NV - 1)*NU + i])*.25; V[k] += (m - S[k])*FMath::Min(1., 38.*H); }
 }
 void AHeroCape::Tick(float Dt)
-{
-	Super::Tick(Dt); const double T0 = FPlatformTime::Seconds(); if (!Man || !Man->GetSkeletalMeshAsset() || Dt < 1e-5f) return; if (!bSet) Setup(); Clock = FMath::Fmod(Clock + Dt, 6000.f); Heat *= FMath::Exp(-5.f*Dt); Pose();
+{ CSV_SCOPED_TIMING_STAT(Hero, Cape);
+	Super::Tick(Dt); if (bJob) { Job.Wait(); bJob = false; } const double T0 = FPlatformTime::Seconds(); if (!Man || !Man->GetSkeletalMeshAsset() || Dt < 1e-5f) return; if (!bSet) Setup(); Clock = FMath::Fmod(Clock + Dt, 6000.f); Heat *= FMath::Exp(-5.f*Dt); Pose();
 	const bool bSee = Man->IsVisible() && !Man->bOwnerNoSee; if (Cloth->IsVisible() != bSee) Cloth->SetVisibility(bSee); const FVector B = Comp.GetLocation(), Mv = B - Body0; Body0 = B; if (!bReady || (Mv.Size() > 250.f && !bStream)) { BodyV = FVector::ZeroVector; Reset(); } else BodyV = (Mv/double(Dt)).GetClampedToMaxSize(1400.f);
 	if (!Man->IsVisible()) { for (int32 k = 0; k < P.Num(); k++) { P[k] += Mv; V[k] = BodyV*.3; } Pin0 = Pin1; return; }
 	if (bStream) { bStream = false; BodyV = Sent*600.; const FVector Sd = (FVector::UpVector ^ Sent).GetSafeNormal(); for (int j = 0; j < NV; j++) for (int i = 0; i < NU; i++) { const float v = float(j)/(NV - 1), u = float(i)/(NU - 1)*2 - 1; P[j*NU + i] = Pin1[i] - Sent*(v*Long*.93f) + FVector(0, 0, -v*22.f + 9.f*FMath::Sin(v*7.f + u*1.5f)*v) + Sd*(u*v*10.f); V[j*NU + i] = BodyV*.75 + FVector(0, 0, 60.*FMath::Sin(v*9.f)); } Pin0 = Pin1; }
-	const float D = FMath::Min(Dt, .066f); const int32 N = FMath::Clamp(FMath::CeilToInt(D/.0043f), 1, 16); for (int s = 0; s < N; s++) Step(D/N, float(s + 1)/N); Pin0 = Pin1; Draw(Dt); static const bool bLog = FString(FCommandLine::Get()).Contains(TEXT("HeroDemo=")); if (bLog && int(Clock*12.f) != int((Clock - Dt)*12.f)) UE_LOG(LogTemp, Display, TEXT("HERO cape ms %.2f t %.2f speed %.0f %s"), (FPlatformTime::Seconds() - T0)*1000., Clock, BodyV.Size(), *Report());
+	// his own cape is always worked out in full; one that is far off or behind the camera takes longer strides
+	float Sp = .0043f; const APawn* Me_ = Cast<APawn>(GetAttachParentActor() ? GetAttachParentActor() : Man->GetOwner()); if (!Me_ || !Me_->IsLocallyControlled() || !Me_->IsPlayerControlled()) { const APlayerController* PC = GetWorld()->GetFirstPlayerController(); const double Ds_ = PC && PC->PlayerCameraManager ? FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), B) : 0.; if (!Cloth->WasRecentlyRendered(.3f)) Sp = .0090f; else if (Ds_ > 2500.) Sp = .0066f; }
+	const float D = FMath::Min(Dt, .066f); const int32 N = FMath::Clamp(FMath::CeilToInt(D/Sp), 1, 16); bJob = true; Job = UE::Tasks::Launch(TEXT("Cape"), [this, D, N] { for (int s = 0; s < N; s++) Step(D/N, float(s + 1)/N); Pin0 = Pin1; Weave(); }, UE::Tasks::ETaskPriority::High);
+	static const bool bLog = FString(FCommandLine::Get()).Contains(TEXT("HeroDemo=")); if (bLog && int(Clock*12.f) != int((Clock - Dt)*12.f)) UE_LOG(LogTemp, Display, TEXT("HERO cape ms %.2f t %.2f speed %.0f %s"), (FPlatformTime::Seconds() - T0)*1000., Clock, BodyV.Size(), *(Job.Wait(), Report()));
 }
-void AHeroCape::Draw(float Dt)
+void AHeroCape::BeginPlay() { Super::BeginPlay(); Done = FWorldDelegates::OnWorldPostActorTick.AddWeakLambda(this, [this](UWorld* W, ELevelTick, float) { if (W == GetWorld()) Lay(); }); }
+void AHeroCape::EndPlay(const EEndPlayReason::Type R) { if (bJob) { Job.Wait(); bJob = false; } FWorldDelegates::OnWorldPostActorTick.Remove(Done); Super::EndPlay(R); }
+void AHeroCape::Lay()
+{
+	if (!bJob) return; CSV_SCOPED_TIMING_STAT(Hero, CapeLay); Job.Wait(); bJob = false;
+	Cloth->SetWorldTransform(Comp); if (!bMade) { Cloth->CreateMeshSection_LinearColor(0, Xs, Tris, Nm, UV, Cl_, Tg, false); Cloth->SetMaterial(0, Mat); bMade = true; } else Cloth->UpdateMeshSection_LinearColor(0, Xs, Nm, UV, Cl_, Tg);
+}
+void AHeroCape::Weave()
 {
 	// drawn on a finer net than it is worked out on, through smooth curves
-	static TArray<FVector> S, X, Nm; static TArray<FVector2D> UV; static TArray<FLinearColor> C; static TArray<FProcMeshTangent> Tg; Tg.SetNum(FU*FV); S.SetNum(P.Num()); X.SetNum(FU*FV); Nm.SetNum(FU*FV); C.SetNum(FU*FV); UV.SetNum(FU*FV);
+	TArray<FVector>& S = Ds; TArray<FVector>& X = Xs; TArray<FLinearColor>& C = Cl_; Tg.SetNum(FU*FV); S.SetNum(P.Num()); X.SetNum(FU*FV); Nm.SetNum(FU*FV); C.SetNum(FU*FV); UV.SetNum(FU*FV);
 	for (int j = 0; j < NV; j++) for (int i = 0; i < NU; i++) { const int32 k = j*NU + i; FVector q = P[k]; if (j) { const int a = FMath::Max(i - 1, 0), b = FMath::Min(i + 1, NU - 1); q = (i && i < NU - 1) ? P[k]*.5 + (P[j*NU + a] + P[j*NU + b])*.25 : q; if (j + 1 < NV) q = q*.7 + (P[k - NU] + P[k + NU])*.15; } S[k] = q; }
 	auto Cr = [](const FVector& a, const FVector& b, const FVector& c, const FVector& d) { return (b + c)*.5625 - (a + d)*.0625; }; auto G = [&](int i, int j) -> const FVector& { return S[FMath::Clamp(j, 0, NV - 1)*NU + FMath::Clamp(i, 0, NU - 1)]; };
 	for (int j = 0; j < FV; j++) for (int i = 0; i < FU; i++) { const int a = i/2, b = j/2; auto Row = [&](int r) { return i % 2 ? Cr(G(a - 1, r), G(a, r), G(a + 1, r), G(a + 2, r)) : G(a, r); }; X[j*FU + i] = Comp.InverseTransformPosition(j % 2 ? Cr(Row(b - 1), Row(b), Row(b + 1), Row(b + 2)) : Row(b)); UV[j*FU + i] = FVector2D(.0050 + .4760*(1. - double(i)/(FU - 1)), .0060 + .6690*double(j)/(FV - 1)); }
 	const float Pace = FMath::Clamp(float(BodyV.Size())/600.f, 0.f, 1.f); FVector Out = Comp.InverseTransformVectorNoScale(Behind); for (int j = 0; j < FV; j++) for (int i = 0; i < FU; i++) { const int32 k = j*FU + i; const FVector a = X[j*FU + FMath::Min(i + 1, FU - 1)] - X[j*FU + FMath::Max(i - 1, 0)], b = X[FMath::Min(j + 1, FV - 1)*FU + i] - X[FMath::Max(j - 1, 0)*FU + i]; Nm[k] = (b ^ a).GetSafeNormal(); }
 	{ double s = 0; for (int32 k = FU*4; k < FU*12; k++) s += Nm[k]|Out; if (s < 0) for (FVector& n : Nm) n = -n; }
 	for (int j = 0; j < FV; j++) for (int i = 0; i < FU; i++) { const int32 k = j*FU + i; const int w = 3; const FVector m = (X[j*FU + FMath::Max(i - w, 0)] + X[j*FU + FMath::Min(i + w, FU - 1)])*.5 - X[k]; const float Dp = (i < w || i >= FU - w) ? 0.f : float(m|Nm[k]); C[k] = FLinearColor(FMath::Clamp(.80f - Dp*.30f, .0f, 1.f), 0.f, .5f, 0.f); { const FVector tu = (X[j*FU + FMath::Min(i + 1, FU - 1)] - X[j*FU + FMath::Max(i - 1, 0)]).GetSafeNormal(); Tg[k] = FProcMeshTangent(-tu, false); } }        // how deep in a fold
-	Cloth->SetWorldTransform(Comp); if (!bMade) { Cloth->CreateMeshSection_LinearColor(0, X, Tris, Nm, UV, C, Tg, false); Cloth->SetMaterial(0, Mat); bMade = true; } else Cloth->UpdateMeshSection_LinearColor(0, X, Nm, UV, C, Tg);
 }
 FString AHeroCape::Report() const
 {

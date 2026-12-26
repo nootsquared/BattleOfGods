@@ -9,6 +9,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "HeroMap.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -43,8 +44,8 @@ void AHeroMagic::Sky(float Dt)
 		Crowd = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Colosseum/Materials/MPC_Crowd.MPC_Crowd")); UE_LOG(LogTemp, Display, TEXT("HERO sky: sun %d ink %d dome %d crowd %d"), Sun != nullptr, InkM != nullptr, DomeM != nullptr, Crowd != nullptr);
 	}
 	if (Cheer > 0.f) { Cheer = FMath::Max(0.f, Cheer - Dt*.24f); if (Crowd) if (UMaterialParameterCollectionInstance* K = GetWorld()->GetParameterCollectionInstance(Crowd)) K->SetScalarParameterValue(TEXT("Roar"), Sm(0.f, .5f, Cheer)); }
-	const float Old = Night; Night += (NightGoal - Night)*(1.f - FMath::Exp(-(NightGoal > Night ? 5.5f : 1.5f)*Dt)); if (NightGoal <= 0.f && Night < .004f) Night = 0.f; const float OldG = Glow; Glow *= FMath::Exp(-(Glow > .02f ? 1.25f : 9.f)*Dt); if (Glow < .003f) Glow = 0.f; if (Night == Old && Glow == OldG) return; const float n = Night*(1.f - .80f*Glow);        // the pillar lights the whole arena for a moment
-	if (Sun) Sun->SetIntensity(SunI*(1.f - .90f*n)); if (DomeM) DomeM->SetScalarParameterValue(TEXT("Gain"), FMath::Lerp(1.f, .085f, n)); if (InkM) { auto S = [&](const TCHAR* N, float A, float B) { InkM->SetScalarParameterValue(N, FMath::Lerp(A, B, n)); }; S(TEXT("AmbS"), .70f, .40f); S(TEXT("BounceS"), .95f, .30f); S(TEXT("HazeD"), 1500.f, 9000.f); S(TEXT("BeamD"), 300.f, 6000.f); }
+	const float Old = Night; Night += (NightGoal - Night)*(1.f - FMath::Exp(-(NightGoal > Night ? 5.5f : 1.5f)*Dt)); if (NightGoal <= 0.f && Night < .004f) Night = 0.f; const float OldG = Glow; Glow *= FMath::Exp(-(Glow > .02f ? 1.25f : 9.f)*Dt); if (Glow < .003f) Glow = 0.f; const float Hush = FBarrow::bOn ? .80f : 1.f; static float WasHush = 1.f; if (Night == Old && Glow == OldG && Hush == WasHush) return; WasHush = Hush; const float n = Night*(1.f - .80f*Glow);        // the pillar lights the whole arena for a moment
+	if (Sun) Sun->SetIntensity(SunI*Hush*(1.f - .90f*n)); if (DomeM) DomeM->SetScalarParameterValue(TEXT("Gain"), FMath::Lerp(1.f, .085f, n)); if (InkM) { auto S = [&](const TCHAR* N, float A, float B) { InkM->SetScalarParameterValue(N, FMath::Lerp(A, B, n)); }; S(TEXT("AmbS"), .70f, .40f); S(TEXT("BounceS"), .95f, .30f); S(TEXT("HazeD"), 1500.f, 9000.f); S(TEXT("BeamD"), 300.f, 6000.f); }
 }
 
 // ---------------------------------------------------------------- the bow in his hand

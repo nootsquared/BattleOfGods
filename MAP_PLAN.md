@@ -1,6 +1,15 @@
 # Under the floor: map plan
 
-Not built yet. Pictures: `Art/under/plan_named.png`, `Art/under/views.png`. Measurements: `Art/under/plan.py`.
+Built and playable. Everything that makes it is in `Art/under/`.
+
+## How a round goes
+- Two totems, A and B. No attackers or defenders. Both sides start the same running time from each (about 21 s) and change ends halfway.
+- Take the other side out and the round is yours. If the clock runs out, whoever holds more totems wins.
+- Level when the clock runs out means overtime: the golden wall comes down and closes on the middle. It does no damage, it only pushes. First to hold both wins on the spot.
+
+## What changed while building
+- Darker and heavier. Black stone, bronze, deep red and weathered marble. Less white, less light.
+- Every place has its own job, its own stone and its own furniture (shields and racks in the Columns, busts in the Hall, cell doors, cages, the crane), all from the same few materials. No colour zones.
 
 ## Idea
 The real Colosseum had a maze under its floor: ramps, cages, lifts, gates, water. Here the floor is dug open and you fight in the gods' version of it. Two statues are missing from the stands. They are down here, one at A and one at B. Waking one sends it back up.
@@ -52,9 +61,3 @@ The real Colosseum had a maze under its floor: ramps, cages, lifts, gates, water
 
 ## Changed from the last layout
 Same bones: two sites, middle, high way to each, covered way under. New: Middle is 49 m and round instead of 32 m and square, starts are up on the old floor, B is ground level and A is raised, high ways are 4.5 m instead of 3, four dead-end pockets are gone, paths went from 5 m to 8 m.
-
-## Order
-1. Plain shapes in the game, bots and rounds running on it. Play it.
-2. Marble, sand and how they meet, one place finished first as the test.
-3. Everywhere else, statues, lifts, gates, Pillar, cracks.
-4. Sound, minimap, 60 fps, package.

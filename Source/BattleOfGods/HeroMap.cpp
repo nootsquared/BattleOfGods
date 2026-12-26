@@ -20,8 +20,10 @@
 #include "Misc/Paths.h"
 #include "UObject/UObjectGlobals.h"
 #include "Algo/Reverse.h"
+#include "ProfilingDebugging/CsvProfiler.h"
+CSV_DECLARE_CATEGORY_EXTERN(Hero);
 
-bool FBarrow::bOn = false; uint8 FBarrow::Shut = 3;
+TArray<int32> AHeroMap::LiftCells[2]; bool FBarrow::bOn = false; uint8 FBarrow::Shut = 3;
 namespace
 {
 	struct FPlan
@@ -30,24 +32,24 @@ namespace
 		int32 I(double v) const { return FMath::FloorToInt((v + R)/C + .5); }        // cell round a corner of the plan's grid
 		bool In(int32 x, int32 y) const { return x >= 0 && y >= 0 && x < n && y < n; } int32 At(const FVector& P) const { const int32 x = I(P.Y*.01), y = I(P.X*.01); return In(x, y) ? y*n + x : -1; }
 	} G;
-	constexpr int16 None = -32768;
+	constexpr int16 None = -32768; TMap<int32, float> Lump; struct FLump { float x, y, hx, hy, a, h; }; TArray<FLump> Lumps;
 	/** the thing that fills a cell of kind W or D */
-	int32 ThingAt(int32 x, int32 y, uint8 k) { const float e = x*G.C - G.R; return k == 4 ? (e < 0 ? 0 : 1) : (e < 20 ? 2 : 3); }
+	int32 ThingAt(int32 x, int32 y, uint8 k) { const float e = x*G.C - G.R; return k == 4 ? (e < 0 ? 0 : 1) : (e > 20 ? 2 : 3); }
 	/** how high a cell is solid, map centimetres. What: which breakable thing */
 	float High(int32 c, int32 x, int32 y, bool bSight, int32& What)
 	{
-		What = -1; const int16 f = G.Fl[c]; if (f == None) return G.Top[c]; switch (G.Cov[c]) { case 1: return f + 290.f; case 2: return f + 118.f; case 3: return bSight ? f + 255.f : f; case 4: case 5: { const int32 t = ThingAt(x, y, G.Cov[c]); if (FBarrow::Shut & (1 << t)) { What = t; return f + 470.f; } return f; } default: return f; }
+		What = -1; const int16 f = G.Fl[c]; if (f == None) return G.Top[c]; switch (G.Cov[c]) { case 1: return f + 520.f; case 6: What = FBarrow::Pillar; return f + 2700.f; case 7: { const float* l = Lump.Find(c); return f + (l ? *l : 0.f); } case 2: return f + 118.f; case 3: return f; case 4: case 5: { const int32 t = ThingAt(x, y, G.Cov[c]); if (FBarrow::Shut & (1 << t)) { What = t; return f + 520.f; } return f; } default: return f; }
 	}
 	// ---- walking: a coarser net, one metre, with how close each knot is to a wall
 	constexpr int32 Q = 4; struct FNet { int32 m = 0; TArray<int16> H; TArray<uint8> Ok, Thing; TArray<float> Cost; } K;
 	TArray<FVector> GapL;
 	void Weave()
 	{
-		K.m = G.n/Q; const int32 m = K.m; K.H.Init(None, m*m); K.Ok.Init(0, m*m); K.Thing.Init(255, m*m); K.Cost.Init(1.f, m*m); auto Free = [](int32 x, int32 y) { if (!G.In(x, y)) return false; const int32 c = y*G.n + x; return G.Fl[c] != None && (G.Cov[c] == 0 || G.Cov[c] >= 4); };
-		for (int32 j = 0; j < m; j++) for (int32 i = 0; i < m; i++) { const int32 x = i*Q + Q/2, y = j*Q + Q/2, c = y*G.n + x; int32 Bad = 0, Far = 0; for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) Bad += !Free(x + a, y + b); for (int a = -6; a <= 6; a += 3) for (int b = -6; b <= 6; b += 3) Far += !Free(x + a, y + b); if (Bad > 3 || G.Fl[c] == None) continue; K.Ok[j*m + i] = 1; K.H[j*m + i] = G.Fl[c]; K.Cost[j*m + i] = 1.f + Bad*.35f + Far*.05f; if (G.Cov[c] >= 4) K.Thing[j*m + i] = uint8(ThingAt(x, y, G.Cov[c])); }
+		K.m = G.n/Q; const int32 m = K.m; K.H.Init(None, m*m); K.Ok.Init(0, m*m); K.Thing.Init(255, m*m); K.Cost.Init(1.f, m*m); auto Free = [](int32 x, int32 y) { if (!G.In(x, y)) return false; const int32 c = y*G.n + x; return G.Fl[c] != None && (G.Cov[c] == 0 || G.Cov[c] == 4 || G.Cov[c] == 5); };
+		for (int32 j = 0; j < m; j++) for (int32 i = 0; i < m; i++) { const int32 x = i*Q + Q/2, y = j*Q + Q/2, c = y*G.n + x; int32 Bad = 0, Far = 0; for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) Bad += !Free(x + a, y + b); for (int a = -6; a <= 6; a += 3) for (int b = -6; b <= 6; b += 3) Far += !Free(x + a, y + b); if (Bad > 3 || G.Fl[c] == None) continue; K.Ok[j*m + i] = 1; K.H[j*m + i] = G.Fl[c]; K.Cost[j*m + i] = 1.f + Bad*.35f + Far*.05f; if (G.Cov[c] == 4 || G.Cov[c] == 5) K.Thing[j*m + i] = uint8(ThingAt(x, y, G.Cov[c])); if (G.Flag[c] & 12) K.Ok[j*m + i] = 0; }
 		// a wall of roots is thinner than the net: mark every knot whose square it touches
-		for (int32 j = 0; j < m; j++) for (int32 i = 0; i < m; i++) if (K.Ok[j*m + i]) for (int a = 0; a < Q; a++) for (int b = 0; b < Q; b++) { const int32 c = (j*Q + a)*G.n + i*Q + b; if (G.Cov[c] >= 4) K.Thing[j*m + i] = uint8(ThingAt(i*Q + b, j*Q + a, G.Cov[c])); }
-		auto Gp = [](double e, double nn, double e2, double n2) { const FVector A = FBarrow::W(e, nn), B = FBarrow::W(e2, n2); GapL.Add(FBarrow::Near(A)); GapL.Add(FBarrow::Near(B)); }; Gp(-74, -28, -83.5, -27); Gp(85, -23, 94.5, -23); Gp(-5, -23, -5, -11.5); Gp(8, -23, 8, -11.5); Gp(-43, 18.5, -50, 18.5);
+		for (int32 j = 0; j < m; j++) for (int32 i = 0; i < m; i++) if (K.Ok[j*m + i]) for (int a = 0; a < Q; a++) for (int b = 0; b < Q; b++) { const int32 c = (j*Q + a)*G.n + i*Q + b; if (G.Cov[c] == 4 || G.Cov[c] == 5) K.Thing[j*m + i] = uint8(ThingAt(i*Q + b, j*Q + a, G.Cov[c])); }
+		GapL.Reset();
 	}
 	int32 Knot(const FVector& P) { const int32 x = FMath::Clamp(G.I(P.Y*.01)/Q, 0, K.m - 1), y = FMath::Clamp(G.I(P.X*.01)/Q, 0, K.m - 1); return y*K.m + x; }
 	int32 Good(const FVector& P)
@@ -60,31 +62,39 @@ namespace
 }
 bool FBarrow::Load()
 {
-	if (G.n) return true; TArray<uint8> B; if (!FFileHelper::LoadFileToArray(B, *(FPaths::ProjectContentDir() / TEXT("Barrow/Data/barrow.bin")))) { UE_LOG(LogTemp, Error, TEXT("HERO map: no plan")); return false; }
+	if (G.n) return true; TArray<uint8> B; if (!FFileHelper::LoadFileToArray(B, *(FPaths::ProjectContentDir() / TEXT("Under/Data/plan.bin")))) { UE_LOG(LogTemp, Error, TEXT("HERO map: no plan")); return false; }
 	const uint8* p = B.GetData(); int32 n, l; FMemory::Memcpy(&n, p, 4); FMemory::Memcpy(&G.C, p + 4, 4); FMemory::Memcpy(&G.R, p + 8, 4); FMemory::Memcpy(&l, p + 12, 4); p += 16; { TArray<ANSICHAR> S; S.Append((const ANSICHAR*)p, l); S.Add(0); FString(ANSI_TO_TCHAR(S.GetData())).ParseIntoArray(G.Names, TEXT("|")); } p += l; const int32 N = n*n;
-	auto A2 = [&](TArray<int16>& T) { T.SetNumUninitialized(N); FMemory::Memcpy(T.GetData(), p, N*2); p += N*2; }; auto A1 = [&](TArray<uint8>& T) { T.SetNumUninitialized(N); FMemory::Memcpy(T.GetData(), p, N); p += N; }; A2(G.Fl); A2(G.Top); A2(G.Roof); A1(G.Cov); A1(G.Zn); A1(G.Flag); G.n = n; Weave(); UE_LOG(LogTemp, Display, TEXT("HERO map: plan %d, %d spots"), n, G.Names.Num()); return true;
+	auto A2 = [&](TArray<int16>& T) { T.SetNumUninitialized(N); FMemory::Memcpy(T.GetData(), p, N*2); p += N*2; }; auto A1 = [&](TArray<uint8>& T) { T.SetNumUninitialized(N); FMemory::Memcpy(T.GetData(), p, N); p += N; }; A2(G.Fl); A2(G.Top); A2(G.Roof); A1(G.Cov); A1(G.Zn); A1(G.Flag); G.n = n; for (int32 c = 0; c < N; c++) if (G.Flag[c] & 12) AHeroMap::LiftCells[G.Flag[c] & 8 ? 1 : 0].Add(c);
+	// racks, crates and the like: what stands by the walls and is in the way
+	TArray<FString> Ls; FFileHelper::LoadFileToStringArray(Ls, *(FPaths::ProjectContentDir() / TEXT("Under/Data/solid.txt")));
+	for (const FString& s : Ls)
+	{
+		TArray<FString> W; s.ParseIntoArray(W, TEXT(" ")); if (W.Num() < 6) continue; auto F = [&](int32 i) { return FCString::Atof(*W[i]); }; const FLump q{ F(0), F(1), F(2), F(3), F(4), F(5) }; Lumps.Add(q); const float a = FMath::DegreesToRadians(q.a), ca = FMath::Cos(a), sa = FMath::Sin(a), r = FMath::Sqrt(q.hx*q.hx + q.hy*q.hy);
+		for (int32 y = G.I(q.y - r); y <= G.I(q.y + r); y++) for (int32 x = G.I(q.x - r); x <= G.I(q.x + r); x++) { if (!G.In(x, y)) continue; const float dx = x*G.C - G.R - q.x, dy = y*G.C - G.R - q.y; const int32 k = y*n + x; if (FMath::Abs(dx*ca + dy*sa) < q.hx && FMath::Abs(dy*ca - dx*sa) < q.hy && G.Fl[k] != None && !G.Cov[k]) { G.Cov[k] = 7; Lump.Add(k, q.h*100.f); } }
+	}
+	Weave(); UE_LOG(LogTemp, Display, TEXT("HERO map: plan %d, %d spots"), n, G.Names.Num()); return true;
 }
 float FBarrow::Ground(const FVector& P, float Flat)
 {
 	if (!bOn) return Flat; const double x = (P.Y*.01 + G.R)/G.C, y = (P.X*.01 + G.R)/G.C; const int32 i = FMath::FloorToInt(x), j = FMath::FloorToInt(y); if (i < 0 || j < 0 || i >= G.n - 1 || j >= G.n - 1) return Z0 + 880.f; const int32 c0 = FMath::RoundToInt(y)*G.n + FMath::RoundToInt(x); auto V = [&](int32 c) { return float(G.Fl[c] == None ? G.Top[c] : G.Fl[c]); }; const float h = V(c0); float s = 0, w = 0; const float fx = float(x - i), fy = float(y - j);
 	for (int32 k = 0; k < 4; k++) { const float q = V((j + (k >> 1))*G.n + i + (k & 1)), a = (k & 1 ? fx : 1 - fx)*(k >> 1 ? fy : 1 - fy); if (FMath::Abs(q - h) < 30.f) { s += q*a; w += a; } } return Z0 + (w > .01f ? s/w : h);
 }
-bool FBarrow::Walk(const FVector& P) { const int32 c = G.At(P); if (c < 0 || G.Fl[c] == None) return false; const uint8 k = G.Cov[c]; return k == 0 || (k >= 4 && !(Shut & (1 << ThingAt(c%G.n, c/G.n, k)))); }
+bool FBarrow::Walk(const FVector& P) { const int32 c = G.At(P); if (c < 0 || G.Fl[c] == None) return false; const uint8 k = G.Cov[c]; return k == 0 || ((k == 4 || k == 5) && !(Shut & (1 << ThingAt(c%G.n, c/G.n, k)))); }
 bool FBarrow::Pit(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && (G.Flag[c] & 1); }
 bool FBarrow::Water(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && G.Fl[c] != None && G.Fl[c] < -172 && P.Z < Z0 + 20.f; }
 float FBarrow::Roof(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && G.Roof[c] < 9000 && P.Z < Z0 + G.Roof[c] ? Z0 + G.Roof[c] : 1e6f; }
 int32 FBarrow::Zone(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && G.Zn[c] != 255 ? G.Zn[c] : -1; }
 const FString& FBarrow::Name(int32 z) { static const FString E; return G.Names.IsValidIndex(z) ? G.Names[z] : E; } int32 FBarrow::Find(const TCHAR* N) { return G.Names.Find(N); }
-FBox2D FBarrow::Foot(int32 t) { static const float B[4][4] = { { -36, -39, -34.5f, -32 }, { 21, -8, 22.5f, 8 }, { 5, 17.5f, 6.4f, 26.5f }, { 40, -38, 41.5f, -31.5f } }; const float* b = B[FMath::Clamp(t, 0, 3)]; return FBox2D(FVector2D(b[1], b[0])*100., FVector2D(b[3], b[2])*100.); }
+FBox2D FBarrow::Foot(int32 t) { static const float B[4][4] = { { -38.5f, -41.5f, -37, -33 }, { 96, 0, 104.2f, 1.5f }, { 40, -40.5f, 41.4f, -31.5f }, { 7, 26.5f, 8.4f, 35 } }; const float* b = B[FMath::Clamp(t, 0, 3)]; return FBox2D(FVector2D(b[1], b[0])*100., FVector2D(b[3], b[2])*100.); }
 FVector FBarrow::Mid(int32 t) { const FVector2D c = Foot(t).GetCenter(); FVector P(c.X, c.Y, 0); const bool b = bOn; bOn = true; P.Z = Ground(P); bOn = b; return P; }
 namespace { FVector On(FVector P) { const bool b = FBarrow::bOn; FBarrow::bOn = G.n > 0; P.Z = FBarrow::Ground(P, float(P.Z)); FBarrow::bOn = b; return P; } }
-FVector FBarrow::Statue(int32 i) { return On(i ? W(68, 18) : W(-63, 18)); }
+FVector FBarrow::Statue(int32 i) { return On(i ? W(67, 0) : W(-62, 3)); }
 FVector FBarrow::Normal(const FVector& P) { const float e = 35.f, h = Ground(P); auto d = [&](double x, double y) { const float q = Ground(P + FVector(x, y, 0)) - h; return FMath::Abs(q) > 40.f ? 0.f : q; }; return FVector(d(-e, 0) - d(e, 0), d(0, -e) - d(0, e), 2.*e).GetSafeNormal(); }
 float FBarrow::March(const FVector& P, const FVector& D, float L)
 {
 	if (!bOn) return L; float Ok = 0.f, h = Ground(P); for (float l = 20.f; l <= L; l += 20.f) { const FVector q = P + D*l; if (Pit(q)) continue; if (!Walk(q)) break; const float g = Ground(q); if (g - h > 70.f && l - Ok < 30.f) break; if (Walk(q + D*36.)) { Ok = l; h = g; } } return Ok;
 }
-FVector FBarrow::Spawn(int32 S, int32 k) { static const float X[5] = { 0, -4, 4, -8, 8 }; k = FMath::Clamp(k, 0, 4); return On(S ? W(X[k], 77 + (k%2)*1.5) : W(X[k], -86 - (k%2)*1.5)); }
+FVector FBarrow::Spawn(int32 S, int32 k) { static const float X[5] = { 0, -4, 4, -8, 8 }; k = FMath::Clamp(k, 0, 4); return On(S ? W(X[k], 104 + (k%2)*1.5) : W(X[k], -100 - (k%2)*1.5)); }
 const TArray<FVector>& FBarrow::Gaps() { return GapL; }
 FVector FBarrow::Near(const FVector& P) { const int32 k = Good(P); return k < 0 ? P : Pos(k); }
 bool FBarrow::Ray(const FVector& A, const FVector& B, float* T, FVector* N, int32* What, bool bSight)
@@ -103,11 +113,11 @@ bool FBarrow::Way(const FVector& From, const FVector& To, FVector& Next, bool& b
 {
 	bGap = false; Trail_.Reset(); const int32 s = Good(From), e = Good(To), m = K.m; if (s < 0 || e < 0) return false; if (FVector::Dist2D(From, To) < 900. && Straight(From, Pos(e))) { Next = Pos(e); if (Left) *Left = float(FVector::Dist2D(From, To)); return true; }
 	static TArray<float> D; static TArray<int32> Pr, St; static int32 Run = 0; if (D.Num() != m*m) { D.SetNumZeroed(m*m); Pr.SetNumZeroed(m*m); St.SetNumZeroed(m*m); } Run++; struct FN { float f; int32 k; bool operator<(const FN& o) const { return f < o.f; } }; static TArray<FN> H; H.Reset(); const FVector E = Pos(e); auto Est = [&](int32 k) { return float(FVector::Dist2D(Pos(k), E))*.0098f; }; auto See = [&](int32 k, float d, int32 p) { if (St[k] == Run && D[k] <= d) return; St[k] = Run; D[k] = d; Pr[k] = p; H.HeapPush(FN{ d + Est(k), k }); };
-	See(s, 0.f, -1); int32 Gn = 0; bool bFound = false; const int32 Sx = int32(Taste%97), Sy = int32(Taste%89);
+	See(s, 0.f, -1); int32 Gn = 0; bool bFound = false; const int32 Sx = int32(Taste%97), Sy = int32(Taste%89), Nw = m + 292; static TArray<float> Nz; if (Nz.Num() != Nw*(m + 268)) { Nz.SetNumUninitialized(Nw*(m + 268)); for (int32 q = 0; q < Nz.Num(); q++) Nz[q] = 1.f + .9f*FMath::PerlinNoise2D(FVector2D(q%Nw*.045, q/Nw*.045)); }
 	while (H.Num() && Gn++ < 30000)
 	{
 		FN c; H.HeapPop(c, EAllowShrinking::No); if (c.f > D[c.k] + Est(c.k) + 1e-3f) continue; if (c.k == e) { bFound = true; break; } const int32 x = c.k%m, y = c.k/m;
-		for (int32 j = -1; j <= 1; j++) for (int32 i = -1; i <= 1; i++) { if (!i && !j) continue; const int32 a = x + i, b = y + j; if (a < 0 || b < 0 || a >= m || b >= m) continue; const int32 k = b*m + a; if (!K.Ok[k]) continue; const float up = float(K.H[k] - K.H[c.k]); if (up > 62.f*(i && j ? 1.4f : 1.f)) continue; if (i && j && (!K.Ok[y*m + a] || !K.Ok[b*m + x])) continue; float w = K.Cost[k]*(i && j ? 1.414f : 1.f); if (up < -120.f) w += 1.5f; if (K.Thing[k] != 255 && (Shut & (1 << K.Thing[k]))) w += K.Thing[k] < 2 ? 14.f : 22.f; if (Taste) w *= .75f + .9f*FMath::PerlinNoise2D(FVector2D((a + Sx*3)*.045, (b + Sy*3)*.045)) + .25f; See(k, D[c.k] + FMath::Max(w, .3f), c.k); }
+		for (int32 j = -1; j <= 1; j++) for (int32 i = -1; i <= 1; i++) { if (!i && !j) continue; const int32 a = x + i, b = y + j; if (a < 0 || b < 0 || a >= m || b >= m) continue; const int32 k = b*m + a; if (!K.Ok[k]) continue; const float up = float(K.H[k] - K.H[c.k]); if (up > 62.f*(i && j ? 1.4f : 1.f)) continue; if (i && j && (!K.Ok[y*m + a] || !K.Ok[b*m + x])) continue; float w = K.Cost[k]*(i && j ? 1.414f : 1.f); if (up < -120.f) w += 1.5f; if (K.Thing[k] != 255 && (Shut & (1 << K.Thing[k]))) w += K.Thing[k] < 2 ? 14.f : 22.f; if (Taste) w *= Nz[(b + Sy*3)*Nw + a + Sx*3]; See(k, D[c.k] + FMath::Max(w, .3f), c.k); }
 		for (int32 g = 0; g < GapL.Num(); g++) if (Knot(GapL[g]) == c.k) { const int32 o = Knot(GapL[g ^ 1]); if (K.H[o] - K.H[c.k] < 60) See(o, D[c.k] + 7.f, c.k); }
 	}
 	if (!bFound) return false; if (Left) *Left = D[e]*100.f; static TArray<int32> L; L.Reset(); for (int32 k = e; k >= 0 && L.Num() < 2000; k = Pr[k]) L.Add(k); Algo::Reverse(L); Trail_ = L;
@@ -132,30 +142,35 @@ const TArray<FVector>& FBarrow::Middles()
 // ------------------------------------------------------------------ what is there to see
 AHeroMap::AHeroMap() { PrimaryActorTick.bCanEverTick = true; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); RootComponent->SetMobility(EComponentMobility::Movable); }
 AHeroMap* AHeroMap::Get(UWorld* W, bool bMake) { if (!W) return nullptr; for (TActorIterator<AHeroMap> I(W); I; ++I) return *I; return bMake ? W->SpawnActor<AHeroMap>() : nullptr; }
-namespace { UStaticMesh* MeshOf(const FString& N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Barrow/Meshes/%s.%s"), *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet); } }
+namespace { UStaticMesh* MeshOf(const FString& N) { return LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/%s/Meshes/%s.%s"), N.StartsWith(TEXT("SM_U_")) ? TEXT("Under") : TEXT("Colosseum"), *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet); } }
 UStaticMeshComponent* AHeroMap::One(const TCHAR* Mesh, const FVector& At, float Yaw)
 {
 	UStaticMesh* M = MeshOf(Mesh); if (!M) return nullptr; UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(RootComponent); C->SetWorldLocationAndRotation(At, FRotator(0, Yaw, 0)); C->RegisterComponent(); Whole.Add(C); return C;
 }
 void AHeroMap::Build()
 {
-	if (bBuilt || !FBarrow::Load()) return; bBuilt = true; const double T0 = FPlatformTime::Seconds(); Live = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Barrow/Materials/MPC_Barrow.MPC_Barrow")); const FVector O(0, 0, FBarrow::Z0);
-	for (const TCHAR* N : { TEXT("SM_B_Floor"), TEXT("SM_B_Bank"), TEXT("SM_B_Mound"), TEXT("SM_B_Pit") }) One(N, O, 90.f);
-	Hull = One(TEXT("SM_B_Hull"), O, 90.f); if (Hull) { Hull->SetVisibility(false); Hull->SetCastShadow(false); Hull->SetCollisionProfileName(TEXT("BlockAll")); Hull->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); }
-	TArray<uint8> B; int32 Kinds = 0, Pieces = 0, Lost = 0; if (FFileHelper::LoadFileToArray(B, *(FPaths::ProjectContentDir() / TEXT("Barrow/Data/things.bin"))))
+	if (bBuilt || !FBarrow::Load()) return; bBuilt = true; const double T0 = FPlatformTime::Seconds(); Live = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Under/Materials/MPC_Under.MPC_Under")); const FVector O(0, 0, FBarrow::Z0);
+	for (const TCHAR* N : { TEXT("SM_U_Floor"), TEXT("SM_U_Land"), TEXT("SM_U_Wall"), TEXT("SM_U_Ledge"), TEXT("SM_U_Stairs"), TEXT("SM_U_Blocks"), TEXT("SM_U_Arches"), TEXT("SM_U_Ribs"), TEXT("SM_U_Bars"), TEXT("SM_U_Water"), TEXT("SM_U_Fall"), TEXT("SM_U_SandFall"), TEXT("SM_U_Heaps") }) One(N, O, 90.f);
+	Hull = One(TEXT("SM_U_Hull"), O, 90.f); if (Hull) { Hull->SetVisibility(false); Hull->SetCastShadow(false); Hull->SetCollisionProfileName(TEXT("BlockAll")); Hull->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); }
+	for (const FLump& q : Lumps) { UBoxComponent* b = NewObject<UBoxComponent>(this); b->SetMobility(EComponentMobility::Movable); b->SetupAttachment(RootComponent); FVector At = FBarrow::W(q.x, q.y, 0); { const bool k = FBarrow::bOn; FBarrow::bOn = true; At.Z = FBarrow::Ground(At) + q.h*50.f; FBarrow::bOn = k; } b->SetWorldLocationAndRotation(At, FRotator(0, 90.f - q.a, 0)); b->SetBoxExtent(FVector(q.hx, q.hy, q.h*.5f)*100.f); b->SetCollisionProfileName(TEXT("BlockAll")); b->SetHiddenInGame(true); b->RegisterComponent(); }
+	TArray<uint8> B; int32 Kinds = 0, Pieces = 0, Lost = 0; if (FFileHelper::LoadFileToArray(B, *(FPaths::ProjectContentDir() / TEXT("Under/Data/things.bin"))))
 	{
 		const uint8* p = B.GetData(); auto I4 = [&] { int32 v; FMemory::Memcpy(&v, p, 4); p += 4; return v; }; const int32 K_ = I4();
 		for (int32 k = 0; k < K_; k++)
 		{
-			const int32 l = I4(); FString Nm; for (int32 i = 0; i < l; i++) Nm += TCHAR(p[i]); p += l; float Far; FMemory::Memcpy(&Far, p, 4); p += 4; const int32 Sh = I4(), n = I4(); const float* f = (const float*)p; p += n*36; UStaticMesh* M = MeshOf(Nm); if (!M) { Lost++; UE_LOG(LogTemp, Display, TEXT("HERO map: missing %s"), *Nm); continue; } Kinds++; Pieces += n;
+			const int32 l = I4(); FString Nm; for (int32 i = 0; i < l; i++) Nm += TCHAR(p[i]); p += l; float Far; FMemory::Memcpy(&Far, p, 4); p += 4; const int32 Sh = I4(), n = I4(); const float* f = (const float*)p; p += n*36; const bool bFlame = Nm.StartsWith(TEXT("SM_U_Flame")); UStaticMesh* M = MeshOf(bFlame ? FString(TEXT("SM_Quad")) : Nm); if (!M) { Lost++; UE_LOG(LogTemp, Display, TEXT("HERO map: missing %s"), *Nm); continue; } Kinds++; Pieces += n;
 			TArray<FTransform> X; X.Reserve(n); for (int32 i = 0; i < n; i++, f += 9) { float v[9]; FMemory::Memcpy(v, f, 36); X.Add(FTransform(FRotator(v[4], 90.f - v[3], v[5]), FBarrow::W(v[0], v[1], v[2]), FVector(v[6], v[7], v[8]))); }
+			if (bFlame) { UMaterialInterface* Mf = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Under/Materials/MI_U%s.MI_U%s"), *Nm.RightChop(5), *Nm.RightChop(5))); for (const FTransform& t : X) if (UStaticMeshComponent* C = One(TEXT("SM_Quad"), t.GetLocation(), 0)) { if (Mf) C->SetMaterial(0, Mf); C->SetCastShadow(false); C->SetCullDistance(9000.f); } continue; }
 			if (n == 1) { if (UStaticMeshComponent* C = One(*Nm, X[0].GetLocation(), 0)) { C->SetWorldTransform(X[0]); C->SetCastShadow(Sh != 0); if (Far > 0) C->SetCullDistance(Far*100.f); } continue; }
 			UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCastShadow(Sh != 0); C->bAffectDistanceFieldLighting = false; if (Far > 0) C->SetCullDistances(int32(Far*70.f), int32(Far*100.f)); C->SetupAttachment(RootComponent); C->AddInstances(X, false, true, false); C->RegisterComponent(); Many.Add(C);
 		}
 	}
 	// the four that move, and the two who sleep
-	static const TCHAR* Tn[4] = { TEXT("SM_Roots_Burrow"), TEXT("SM_Roots_Shoulder"), TEXT("SM_JawGate"), TEXT("SM_LychGate") }; for (int32 i = 0; i < 4; i++) { Things.Add(One(Tn[i], FBarrow::Mid(i), 90.f)); UBoxComponent* Bx = NewObject<UBoxComponent>(this); const FBox2D F = FBarrow::Foot(i); Bx->SetupAttachment(RootComponent); Bx->SetWorldLocation(FBarrow::Mid(i) + FVector(0, 0, 300)); Bx->SetBoxExtent(FVector(F.GetExtent().X, F.GetExtent().Y, 360)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); Blocks.Add(Bx); }
-	Life(); Gods.Add(One(TEXT("SM_StatueA"), FBarrow::Statue(0), 90.f)); Gods.Add(One(TEXT("SM_StatueB"), FBarrow::Statue(1), 90.f));
+	static const TCHAR* Tn[4] = { TEXT("SM_U_CrackA"), TEXT("SM_U_CrackB"), TEXT("SM_U_GateX"), TEXT("SM_U_GateG") }; for (int32 i = 0; i < 4; i++) { Things.Add(One(Tn[i], FBarrow::Mid(i), i == 1 ? 0.f : 90.f)); UBoxComponent* Bx = NewObject<UBoxComponent>(this); const FBox2D F = FBarrow::Foot(i); Bx->SetupAttachment(RootComponent); Bx->SetWorldLocation(FBarrow::Mid(i) + FVector(0, 0, 300)); Bx->SetBoxExtent(FVector(F.GetExtent().X, F.GetExtent().Y, 360)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); Blocks.Add(Bx); }
+	// the two lifts, one up while the other is down, and the Pillar on the middle of everything
+	for (int32 i = 0; i < 2; i++) { UStaticMeshComponent* C = One(TEXT("SM_U_Lift"), FBarrow::LiftAt(i), 90.f); if (C) { C->SetCollisionProfileName(TEXT("BlockAll")); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); } Lifts.Add(C); UBoxComponent* Bx = NewObject<UBoxComponent>(this); Bx->SetMobility(EComponentMobility::Movable); Bx->SetupAttachment(RootComponent); Bx->SetBoxExtent(FVector(350, 350, 265)); Bx->SetWorldLocation(FBarrow::LiftAt(i) - FVector(0, 0, 265)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); LiftBox.Add(Bx); }
+	Column = One(TEXT("SM_Column"), FBarrow::W(0, 0, -.1), 0.f); if (Column) Column->SetWorldScale3D(FVector(3.75, 3.75, 3.0)); for (int32 k = 0; k < 2; k++) { UBoxComponent* Bx = NewObject<UBoxComponent>(this); Bx->SetupAttachment(RootComponent); Bx->SetBoxExtent(k ? FVector(1130, 240, 330) : FVector(225, 225, 1400)); Bx->SetWorldLocation(FBarrow::W(0, 0, k ? 0 : 13)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); if (k) Bx->SetCollisionEnabled(ECollisionEnabled::NoCollision); PostBox.Add(Bx); }
+	Life();
 	UE_LOG(LogTemp, Display, TEXT("HERO map: built %d kinds, %d pieces, %d missing, in %.2f s"), Kinds, Pieces, Lost, FPlatformTime::Seconds() - T0);
 }
 void AHeroMap::Show(bool b)
@@ -167,28 +182,51 @@ void AHeroMap::Show(bool b)
 	static TArray<TWeakObjectPtr<UPrimitiveComponent>> Off; if (!b) { for (auto& C : Off) if (C.IsValid()) C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); Off.Reset(); return; }
 	TArray<FVector> Pt = FBarrow::Middles(); Pt.Add(FBarrow::Spawn(0, 0)); Pt.Add(FBarrow::Spawn(1, 0)); for (const FVector& m : Pt) { const FVector q(m.X, m.Y, 0); for (int32 n = 0; n < 6; n++) { FHitResult H; if (!GetWorld()->LineTraceSingleByChannel(H, q + FVector(0, 0, 350), q - FVector(0, 0, 1300), ECC_Pawn)) { UE_LOG(LogTemp, Display, TEXT("HERO solid: nothing at %s"), *q.ToCompactString()); break; } UPrimitiveComponent* C = H.GetComponent(); if (!C || H.GetActor() == this || Cast<APawn>(H.GetActor())) { if (&m == &Pt.Last() || n) UE_LOG(LogTemp, Display, TEXT("HERO solid: own ground %.0f, plan %.0f"), H.ImpactPoint.Z, FBarrow::Ground(q)); break; } UE_LOG(LogTemp, Display, TEXT("HERO solid: off %s of %s at %.0f"), *C->GetName(), *GetNameSafe(H.GetActor()), H.ImpactPoint.Z); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); Off.Add(C); } }
 }
-const TArray<FVector>& AHeroMap::Chains() { static TArray<FVector> L; if (!L.Num() && FBarrow::Load()) for (const FVector2D& p : { FVector2D(3.4, 26.2), FVector2D(8.2, 17.9), FVector2D(37.6, -31.9), FVector2D(43.8, -37.6) }) L.Add(FBarrow::Near(FBarrow::W(p.X, p.Y)) * FVector(0, 0, 1) + FBarrow::W(p.X, p.Y) * FVector(1, 1, 0) + FVector(0, 0, 190)); return L; }
+const TArray<FVector>& AHeroMap::Chains() { static TArray<FVector> L; if (!L.Num() && FBarrow::Load()) { const bool b = FBarrow::bOn; FBarrow::bOn = true; for (const FVector2D& p : { FVector2D(43.4, -39.7), FVector2D(37.9, -32.4), FVector2D(10.3, 34.2), FVector2D(5.2, 27.3) }) { const FVector q = FBarrow::W(p.X, p.Y); L.Add(FVector(q.X, q.Y, FBarrow::Ground(q) + 185.)); } FBarrow::bOn = b; } return L; }
+FVector FBarrow::LiftAt(int32 i) { return i ? W(20.5, -5.5) : W(-19, 5.5); }
+/** how high each of the two stands, 0 down to 1 up; the plan follows, so every spell and every foot knows */
+void AHeroMap::Raise(float West, float East)
+{
+	const float K_[2] = { West, East }; for (int32 i = 0; i < 2; i++) { if (LiftK[i] == K_[i]) continue; LiftK[i] = K_[i]; const float z = 450.f*K_[i]; for (int32 c : LiftCells[i]) G.Fl[c] = int16(z); const FVector P = FBarrow::LiftAt(i) + FVector(0, 0, z); if (Lifts.IsValidIndex(i) && Lifts[i]) Lifts[i]->SetWorldLocation(P); if (LiftBox.IsValidIndex(i) && LiftBox[i]) LiftBox[i]->SetWorldLocation(P - FVector(0, 0, 265)); }
+}
+/** 0 it stands, 1 it lies to the north, 2 to the south. Since: how long ago it was struck down */
+void AHeroMap::Fell(uint8 Way, float Since)
+{
+	if (Way != PostWay)
+	{
+		PostWay = Way; bLanded = false; for (auto& c : PostWas) G.Cov[c.Key] = c.Value; PostWas.Reset(); for (int32 k = 0; k < PostBox.Num(); k++) if (PostBox[k]) PostBox[k]->SetCollisionEnabled(!k ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); if (PostBox.IsValidIndex(0) && PostBox[0]) { PostBox[0]->SetBoxExtent(FVector(225, 225, 1400)); PostBox[0]->SetWorldLocation(FBarrow::W(0, 0, 13)); }
+		if (!Way) { if (Column) { Column->SetWorldLocationAndRotation(FBarrow::W(0, 0, -.1), FRotator::ZeroRotator); } Weave(); }
+		else if (Since < 3.f) { const FVector P = FBarrow::W(0, 0, 1.2); if (AHeroFx* Fx = AHeroFx::Get(GetWorld())) { Fx->Dust(P, 330, 26, 700, 170, PalStone, 1.5f, 120); Fx->Sparks(P, FVector::UpVector, 22, 900, 300, PalGold, 1.4f, .7f); Fx->Shake(P, .35f, 5200); } Play(TEXT("PillarCrack"), P, 1.f, 1.f, 160.f); }
+	}
+	if (!Way || !Column) return; const float s = Way == 1 ? 1.f : -1.f, t = FMath::Clamp(Since/1.75f, 0.f, 1.f), k = FMath::Pow(t, 2.7f), a = 90.f*k + (t >= 1.f ? -1.6f*FMath::Exp(-(Since - 1.75f)*6.f)*FMath::Abs(FMath::Sin((Since - 1.75f)*13.f)) : 0.f); Column->SetWorldLocationAndRotation(FBarrow::W(0, s*(.6 + 1.2*k), FMath::Lerp(-.1, 2.05, double(k))), FRotator(-s*a, 0, 0));
+	if (t >= 1.f && !bLanded)
+	{
+		bLanded = true; for (int32 y = 0; y < G.n; y++) for (int32 x = 0; x < G.n; x++) { const float e = x*G.C - G.R, n_ = (y*G.C - G.R)*s; const int32 c = y*G.n + x; if (G.Fl[c] == None) continue; const bool bStump = e*e + n_*n_ < 3.3f*3.3f, bBody = FMath::Abs(e) < 2.45f && n_ >= 1.4f && n_ < 24.6f; if (bBody || bStump) { PostWas.Add({ c, G.Cov[c] }); G.Cov[c] = 1; } } Weave();
+		if (PostBox.Num() > 1 && PostBox[1]) { PostBox[1]->SetWorldLocation(FBarrow::W(0, s*12.9, 1.6)); PostBox[1]->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); PostBox[0]->SetBoxExtent(FVector(225, 225, 330)); PostBox[0]->SetWorldLocation(FBarrow::W(0, 0, 1.6)); }
+		if (Since < 4.f) { AHeroFx* Fx = AHeroFx::Get(GetWorld()); FRandomStream R(FMath::Rand()); for (int i = 0; i < 9; i++) { const FVector P = FBarrow::W(R.FRandRange(-1.f, 1.f), s*(3. + i*2.6), .3); if (Fx) { Fx->Dust(P, 260, 12, 1250, 210, i%2 ? PalSand : PalStone, 2.1f, 150); if (i%2) Fx->Sparks(P + FVector(0, 0, 120), FVector::UpVector, 9, 1100, 500, PalGold, 1.3f, .8f); } for (int k_ = 0; k_ < 4; k_++) Throw(FString::Printf(TEXT("SM_U_Chunk%d"), 1 + (i + k_)%3), P + FVector(0, 0, 120), FVector(R.FRandRange(-260.f, 260.f), (k_%2 ? 1. : -1.)*R.FRandRange(260.f, 900.f), R.FRandRange(260.f, 760.f)), R.FRandRange(.5f, 1.5f)); } if (Fx) Fx->Shake(FBarrow::W(0, s*12), .95f, 7500); Play(TEXT("PillarFall"), FBarrow::W(0, s*12, 1), 1.f, 1.f, 240.f); }
+	}
+}
 void AHeroMap::Struck(int32 i, const FVector& At, const FVector& Way)
 {
-	AHeroFx* Fx = AHeroFx::Get(GetWorld()); if (!Fx || i < 0 || i > 3) return; Shiver[i] = 1.f; const bool bRoot = i < 2; FRandomStream R(FMath::Rand()); Fx->Dust(At, 16, 5, 280, 90, PalSand, 1.f, 50); Fx->Sparks(At, -Way, bRoot ? 5 : 14, 600, 260, bRoot ? PalSand : PalFire, 1.1f, .4f);
-	for (int k = 0; k < 4; k++) { const FString N = FString::Printf(TEXT("%s%d"), bRoot ? TEXT("SM_RootBit") : TEXT("SM_GateBit"), 1 + k%4); Throw(N, At, -Way*R.FRandRange(120.f, 360.f) + R.VRand()*180. + FVector(0, 0, 200), .45f); }
-	Play(FString::Printf(TEXT("%s%d"), bRoot ? TEXT("RootsHit") : TEXT("GateHit"), R.RandRange(1, 3)), At, 1.f, R.FRandRange(.94f, 1.06f));
+	AHeroFx* Fx = AHeroFx::Get(GetWorld()); if (!Fx || i < 0 || i > 4) return; if (i < 4) Shiver[i] = 1.f; const bool bRoot = i < 2 || i > 3; FRandomStream R(FMath::Rand()); Fx->Dust(At, 16, 5, 280, 90, PalSand, 1.f, 50); Fx->Sparks(At, -Way, bRoot ? 8 : 14, 600, 260, bRoot ? PalGold : PalFire, 1.1f, .4f); if (i == FBarrow::Pillar) { Fx->Dust(At, 60, 10, 420, 130, PalStone, 1.4f, 80); Fx->Shake(At, .22f, 2400); }
+	if (bRoot) for (int k = 0; k < 4; k++) { const FString N = FString::Printf(TEXT("%s%d"), TEXT("SM_U_Chunk"), 1 + k%3); Throw(N, At, -Way*R.FRandRange(120.f, 360.f) + R.VRand()*180. + FVector(0, 0, 200), .45f); }
+	Play(FString::Printf(TEXT("%s%d"), bRoot ? TEXT("StoneHit") : TEXT("GateHit"), R.RandRange(1, 3)), At, 1.f, R.FRandRange(.94f, 1.06f));
 }
 USoundAttenuation* AHeroMap::Range(float M)
 {
 	const int32 k = FMath::RoundToInt(M); if (TObjectPtr<USoundAttenuation>* F = Ranges.Find(k)) return *F; USoundAttenuation* A = NewObject<USoundAttenuation>(this); FSoundAttenuationSettings& S = A->Attenuation; S.bAttenuate = true; S.bSpatialize = true; S.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound; S.dBAttenuationAtMax = -48.f; S.AttenuationShape = EAttenuationShape::Sphere; S.AttenuationShapeExtents = FVector(FMath::Min(M*22.f, 700.f)); S.FalloffDistance = M*100.f; S.bAttenuateWithLPF = true; S.LPFRadiusMin = M*40.f; S.LPFRadiusMax = M*100.f; Ranges.Add(k, A); return A;
 }
-static USoundBase* Heard(const FString& N) { return LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Barrow/Sound/%s.%s"), *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet); }
+static USoundBase* Heard(const FString& N) { for (const TCHAR* D : { TEXT("Under"), TEXT("Barrow") }) if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/%s/Sound/%s.%s"), D, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet)) return S; return nullptr; }
 void AHeroMap::Play(const FString& N, const FVector& P, float V, float Pt, float M) { if (USoundBase* S = Heard(N)) UGameplayStatics::PlaySoundAtLocation(this, S, P, V, Pt, 0.f, Range(M)); }
 void AHeroMap::Flat(const TCHAR* N, float V, float Pt) { if (USoundBase* S = Heard(N)) UGameplayStatics::PlaySound2D(this, S, V, Pt); }
 void AHeroMap::Step(const FVector& P, float V, bool bLand)
 {
-	FString N = TEXT("StepStone"); const FVector q(P.Y*.01, P.X*.01, 0); if (const auto* F = Feet.Find(FBarrow::Zone(P))) N = F->Key; if (FBarrow::Water(P)) N = TEXT("StepWater"); else if (q.X > -3.5 && q.X < 3.5 && q.Y > -21. && q.Y < -13.5) N = TEXT("StepWood"); if (bLand && N == TEXT("StepWater")) Play(FString::Printf(TEXT("Splash%d"), FMath::RandRange(1, 3)), P, V, FMath::FRandRange(.95f, 1.05f), 45.f); else if (bLand) Play(N == TEXT("StepGrass") ? TEXT("LandGrass") : TEXT("LandStone"), P, V, FMath::FRandRange(.94f, 1.04f), 45.f); else Play(FString::Printf(TEXT("%s%d"), *N, FMath::RandRange(1, 5)), P, V, FMath::FRandRange(.94f, 1.05f), 38.f);
+	FString N = TEXT("StepStone"); const FVector q(P.Y*.01, P.X*.01, 0); if (const auto* F = Feet.Find(FBarrow::Zone(P))) N = F->Key; if (FBarrow::Water(P)) N = TEXT("StepWater"); if (bLand && N == TEXT("StepWater")) Play(FString::Printf(TEXT("Splash%d"), FMath::RandRange(1, 3)), P, V, FMath::FRandRange(.95f, 1.05f), 45.f); else if (bLand) Play(N == TEXT("StepGrass") ? TEXT("LandGrass") : TEXT("LandStone"), P, V, FMath::FRandRange(.94f, 1.04f), 45.f); else Play(FString::Printf(TEXT("%s%d"), *N, FMath::RandRange(1, 5)), P, V, FMath::FRandRange(.94f, 1.05f), 38.f);
 }
 /** voices of the places, and the small lamps, from Content/Barrow/Data/life.txt */
 void AHeroMap::Life()
 {
-	TArray<FString> L; FFileHelper::LoadFileToStringArray(L, *(FPaths::ProjectContentDir() / TEXT("Barrow/Data/life.txt"))); auto Zs = [](const FString& S, TFunctionRef<void(int32)> Do) { TArray<FString> A; S.ParseIntoArray(A, TEXT(",")); for (FString& z : A) { z.ReplaceInline(TEXT("_"), TEXT(" ")); const int32 k = FBarrow::Find(*z); if (k >= 0) Do(k); } };
+	TArray<FString> L; FFileHelper::LoadFileToStringArray(L, *(FPaths::ProjectContentDir() / TEXT("Under/Data/life.txt"))); auto Zs = [](const FString& S, TFunctionRef<void(int32)> Do) { TArray<FString> A; S.ParseIntoArray(A, TEXT(",")); for (FString& z : A) { z.ReplaceInline(TEXT("_"), TEXT(" ")); const int32 k = FBarrow::Find(*z); if (k >= 0) Do(k); } };
 	for (const FString& s : L)
 	{
 		TArray<FString> W; s.ParseIntoArray(W, TEXT(" ")); if (W.Num() < 4) continue; auto F = [&](int32 i) { return W.IsValidIndex(i) ? FCString::Atof(*W[i]) : 0.f; };
@@ -196,7 +234,7 @@ void AHeroMap::Life()
 		else if (W[0] == TEXT("STEP")) Zs(W[3], [&](int32 z) { if (W[1] != TEXT("StepWater") && W[1] != TEXT("StepWood") && !Feet.Contains(z)) Feet.Add(z, { W[1], FCString::Atoi(*W[2]) }); });
 		else if (W[0] == TEXT("LOOP")) { Voices.Add({ W[1], FBarrow::W(F(2), F(3), F(4)), F(5), F(6) }); Loops.Add(nullptr); }
 		else if (W[0] == TEXT("SHOT")) Shots.Add({ W[1], FBarrow::W(F(2), F(3), F(4)), F(5), F(6) });
-		else if (W[0] == TEXT("LAMP")) { UPointLightComponent* P = NewObject<UPointLightComponent>(this); P->SetMobility(EComponentMobility::Movable); P->SetupAttachment(RootComponent); P->SetWorldLocation(FBarrow::W(F(1), F(2), F(3))); P->SetLightColor(FLinearColor(F(4), F(5), F(6))); P->SetIntensityUnits(ELightUnits::Candelas); P->SetIntensity(F(7)); P->SetAttenuationRadius(F(8)*100.f); P->SetCastShadows(false); P->SetSourceRadius(12.f); P->MaxDrawDistance = 5200.f; P->MaxDistanceFadeRange = 900.f; P->RegisterComponent(); Lamps.Add(P); }
+		else if (W[0] == TEXT("LAMP")) { UPointLightComponent* P = NewObject<UPointLightComponent>(this); P->SetMobility(EComponentMobility::Movable); P->SetupAttachment(RootComponent); P->SetWorldLocation(FBarrow::W(F(1), F(2), F(3))); P->SetLightColor(FLinearColor(F(4), F(5), F(6))); P->SetIntensityUnits(ELightUnits::Candelas); P->SetIntensity(F(7)); P->SetAttenuationRadius(F(8)*100.f); P->SetCastShadows(false); P->SetSourceRadius(45.f); P->MaxDrawDistance = 5200.f; P->MaxDistanceFadeRange = 900.f; P->RegisterComponent(); Lamps.Add(P); }
 	}
 	UE_LOG(LogTemp, Display, TEXT("HERO map: %d voices, %d beds, %d lamps, %d kinds of ground"), Voices.Num(), Beds.Num(), Lamps.Num(), Feet.Num());
 }
@@ -207,34 +245,26 @@ void AHeroMap::Hear(float Dt)
 	for (int32 i = 0; i < Beds.Num(); i++) { FBed& B = Beds[i]; UAudioComponent* C = BedC[i]; if (!C) continue; const float To = B.Z.Contains(z) ? B.V : 0.f; if (z >= 0) B.Now = FMath::FInterpConstantTo(B.Now, To, Dt, .67f); if (B.Now > .01f) { if (!C->IsPlaying()) C->Play(R.FRandRange(0.f, 30.f)); C->SetVolumeMultiplier(B.Now); } else if (C->IsPlaying()) C->Stop(); }
 	if ((HearT -= Dt) < 0.f) { HearT = .3f; for (int32 i = 0; i < Voices.Num(); i++) { FVoice& v = Voices[i]; const float d = float(FVector::Dist(E, v.P)), M = v.R*100.f; UAudioComponent* C = Loops[i]; const bool b = C && C->IsPlaying(); if (!b && d < M*1.05f) { if (!C) { USoundBase* S = Heard(v.Name); if (!S) continue; if (USoundWave* Wv = Cast<USoundWave>(S)) Wv->bLooping = true; C = NewObject<UAudioComponent>(this); C->SetSound(S); C->bAutoActivate = false; C->AttenuationSettings = Range(v.R); C->SetupAttachment(RootComponent); C->RegisterComponent(); C->SetWorldLocation(v.P); C->SetVolumeMultiplier(v.V); C->SetPitchMultiplier(R.FRandRange(.94f, 1.06f)); Loops[i] = C; } C->Play(R.FRandRange(0.f, 25.f)); } else if (b && d > M*1.25f) C->Stop(); } }
 	auto Shot = [&](const TCHAR* N, float Pt) { for (const FVoice& v : Shots) if (v.Name == N && FVector::Dist(E, v.P) < v.R*110.f) Play(v.Name, v.P, v.V, Pt, v.R); }; auto One_ = [&](const TCHAR* N) { TArray<int32> L; for (int32 i = 0; i < Shots.Num(); i++) if (Shots[i].Name == N) L.Add(i); if (L.Num()) { const FVoice& v = Shots[L[R.RandRange(0, L.Num() - 1)]]; Play(v.Name, v.P, v.V, R.FRandRange(.95f, 1.05f), v.R); } };
-	// he breathes in, and out over the middle; his heart; now and then he stirs
-	const float Br = FMath::Fmod(Clock, 25.f); const int32 b_ = Br < 10.3f ? 0 : Br < 14.f ? 1 : 2; if (b_ != Beat) { if (b_ == 1) Shot(TEXT("GiantIn"), 1.f); else if (b_ == 2) Shot(TEXT("GiantOut"), 1.f); Beat = b_; }
-	if ((HeartT -= Dt) < 0) { HeartT = 3.f; Shot(TEXT("Heart"), 1.f); } if ((FishT -= Dt) < 0) { FishT = R.FRandRange(12.f, 40.f); One_(TEXT("FishFlip")); } if ((StirT -= Dt) < 0) { StirT = R.FRandRange(90.f, 200.f); One_(TEXT("GiantStir")); }
-	// hands on a statue: the sound follows how far it is
-	const AHeroState* S = AHeroState::Get(this); if (!S) return; while (Deed.Num() < 4) Deed.Add(nullptr); auto Run = [&](int32 k, const TCHAR* N, float v, float Secs, const FVector& P, float M, const TCHAR* Broke) { const bool bUp = v > Was[k] + 1e-5f; if (bUp && !bRising[k]) { if (USoundBase* Sd = Heard(N)) Deed[k] = UGameplayStatics::SpawnSoundAtLocation(this, Sd, P, FRotator::ZeroRotator, 1.f, 1.f, v*Secs, Range(M)); bRising[k] = true; } else if (!bUp && bRising[k] && v < Was[k] - 1e-5f) { if (Deed[k]) Deed[k]->FadeOut(.08f, 0.f); if (Broke && Was[k] > .12f && Was[k] < .97f) Play(Broke, P, 1.f, 1.f, 90.f); bRising[k] = false; } Was[k] = v; };
-	if (S->Risen < 0) for (int i = 0; i < 2; i++) Run(i, TEXT("WakeLoop"), S->Woken[i], AHeroState::WakeSecs, FBarrow::Statue(i), 80.f, TEXT("WakeBreak")); else Run(2, TEXT("LullLoop"), S->Lulled, AHeroState::LullSecs, FBarrow::Statue(S->Risen), 80.f, TEXT("WakeBreak"));
-	if (S->Risen != RisenWas) { if (S->Risen >= 0) { for (int i = 0; i < 2; i++) if (Deed[i]) Deed[i]->FadeOut(.3f, 0.f); Flat(TEXT("Awake"), 1.f); if (USoundBase* Sd = Heard(TEXT("RiseLoop"))) Deed[3] = UGameplayStatics::SpawnSound2D(this, Sd, .8f); } for (bool& b : bRising) b = false; RisenWas = S->Risen; }
-	if (S->Stage != SFight && Deed[3]) { Deed[3]->FadeOut(.15f, 0.f); Deed[3] = nullptr; if (S->Stage == SOver) Flat(S->Won == S->Atk ? TEXT("RisenA") : TEXT("Asleep"), 1.f); }
-	const float Lf = S->Stage != SFight ? 99.f : S->Risen >= 0 ? S->RiseAt - float(S->GetServerWorldTimeSeconds()) : S->Till > 0.f ? S->Left() : 99.f; const int32 n = FMath::CeilToInt(Lf); if (n != Tick_) { Tick_ = n; if (n <= 10 && n > 0) Flat(TEXT("Tick10"), .7f, 1.f + .01f*(10 - n)); }
 }
 void AHeroMap::Throw(const FString& Mesh, const FVector& At, const FVector& V, float Size) { UStaticMesh* M = MeshOf(Mesh); if (!M || Bits.Num() > 90) return; UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetMobility(EComponentMobility::Movable); C->SetStaticMesh(M); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetupAttachment(RootComponent); C->SetWorldLocationAndRotation(At, FRotator(FMath::FRandRange(0.f, 360.f), FMath::FRandRange(0.f, 360.f), 0)); C->SetWorldScale3D(FVector(Size)); C->RegisterComponent(); Bits.Add(C); FBit b; b.V = V; b.W = FRotator(FMath::FRandRange(-400.f, 400.f), FMath::FRandRange(-400.f, 400.f), FMath::FRandRange(-300.f, 300.f)); b.S = Size; BitM.Add(b); }
 void AHeroMap::Set(int32 i, bool bShut, bool bSudden) { if (i < 0 || i > 3) return;
 	if (!bSudden && bShown)
 	{
 		// the moment itself: roots burst apart or grow back, a gate falls, climbs or is smashed
-		const FVector M = FBarrow::Mid(i); const FBox2D F = FBarrow::Foot(i); AHeroFx* Fx = AHeroFx::Get(GetWorld()); if (i < 2) { Play(bShut ? TEXT("RootsGrow") : TEXT("RootsBreak"), M, 1.f, 1.f, 110.f); if (!bShut) { for (int k = 0; k < 34; k++) Throw(FString::Printf(TEXT("SM_RootBit%d"), 1 + k%4), FVector(FMath::FRandRange(F.Min.X, F.Max.X), FMath::FRandRange(F.Min.Y, F.Max.Y), M.Z + FMath::FRandRange(30.f, 420.f)), FMath::VRand()*FMath::FRandRange(180.f, 620.f) + FVector(0, 0, 260), FMath::FRandRange(.7f, 1.3f)); if (Fx) { Fx->Dust(M + FVector(0, 0, 120), 130, 18, 620, 200, PalSand, 1.7f, 110); Fx->Shake(M, .45f, 2600); } } }
+		const FVector M = FBarrow::Mid(i); const FBox2D F = FBarrow::Foot(i); AHeroFx* Fx = AHeroFx::Get(GetWorld()); if (i < 2) { if (!bShut) Play(TEXT("WallBreak"), M, 1.f, 1.f, 130.f); if (!bShut) { for (int k = 0; k < 40; k++) Throw(FString::Printf(TEXT("SM_U_Chunk%d"), 1 + k%3), FVector(FMath::FRandRange(F.Min.X, F.Max.X), FMath::FRandRange(F.Min.Y, F.Max.Y), M.Z + FMath::FRandRange(30.f, 420.f)), FMath::VRand()*FMath::FRandRange(180.f, 620.f) + FVector(0, 0, 260), FMath::FRandRange(.6f, 1.9f)); if (Fx) { Fx->Dust(M + FVector(0, 0, 150), 230, 26, 900, 220, PalStone, 1.8f, 120); Fx->Dust(M, 260, 14, 700, 170, PalSand, 1.4f, 60); Fx->Sparks(M + FVector(0, 0, 200), FVector::UpVector, 18, 900, 600, PalGold, 1.2f, .7f); Fx->Shake(M, .5f, 3200); } } }
 		else { Play(bShut ? TEXT("GateDrop") : TEXT("GateRise"), M, 1.f, 1.f, 120.f); Play(TEXT("ChainPull"), M, .9f, 1.f); if (Fx && bShut) Fx->Shake(M, .25f, 1800); }
 	} if (bShut) FBarrow::Shut |= 1 << i; else FBarrow::Shut &= ~(1 << i); if (Blocks.IsValidIndex(i) && Blocks[i]) Blocks[i]->SetCollisionEnabled(bShut ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); if (bSudden) Down[i] = bShut ? 1.f : 0.f; }
 void AHeroMap::Wake(int32 i, float K_, bool bAwake) { if (i == 0 || i == 1) WakeTo[i] = K_; }
 void AHeroMap::HitField(const FVector& P, float Power) { HitP = P; HitW = FMath::Max(HitW, Power); }
 void AHeroMap::Tick(float Dt)
-{
+{ CSV_SCOPED_TIMING_STAT(Hero, Map);
 	Super::Tick(Dt); if (!bShown) return; Clock += Dt;
 	for (int32 i = 0; i < 4; i++) { Shiver[i] = FMath::Max(0.f, Shiver[i] - Dt*4.f); const bool b = (FBarrow::Shut >> i) & 1; if (i < 2) Down[i] = FMath::FInterpTo(Down[i], b ? 1.f : 0.f, Dt, b ? 2.2f : 18.f); else if (b) { Vel[i] += 3.2f*Dt; Down[i] += Vel[i]*Dt; if (Down[i] >= 1.f) { Down[i] = 1.f; Vel[i] = Vel[i] > .5f ? -Vel[i]*.12f : 0.f; } } else { Vel[i] = 0.f; Down[i] = FMath::FInterpConstantTo(Down[i], 0.f, Dt, .42f); }
-		if (Things.IsValidIndex(i) && Things[i]) { const FVector M = FBarrow::Mid(i); if (i < 2) { Things[i]->SetVisibility(Down[i] > .03f); Things[i]->SetWorldLocation(M - FVector(0, 0, 470.f*(1.f - Down[i]))); } else Things[i]->SetWorldLocation(M + FVector(FMath::Sin(Clock*70.f)*3.f*Shiver[i], 0, (i == 2 ? 480.f : 440.f)*(1.f - Down[i]))); } }
-	for (int32 i = 0; i < 2; i++) { WakeK[i] = FMath::FInterpTo(WakeK[i], WakeTo[i], Dt, 2.5f); if (Gods.IsValidIndex(i) && Gods[i]) Gods[i]->SetWorldLocation(FBarrow::Statue(i) + FVector(0, 0, 300.f*WakeK[i])); }
+		if (Things.IsValidIndex(i) && Things[i]) { const FVector M = FBarrow::Mid(i); if (i < 2) { Things[i]->SetVisibility(b); Things[i]->SetWorldLocation(M + FVector(FMath::Sin(Clock*83.f)*4.f*Shiver[i], FMath::Sin(Clock*71.f)*3.f*Shiver[i], 0)); } else Things[i]->SetWorldLocation(M + FVector(FMath::Sin(Clock*70.f)*3.f*Shiver[i], 0, 455.f*(1.f - Down[i]))); } }
+	for (int32 i = 0; i < 2; i++) WakeK[i] = FMath::FInterpTo(WakeK[i], WakeTo[i], Dt, 2.5f);
 	for (int32 k = Bits.Num() - 1; k >= 0; k--) { FBit& b = BitM[k]; b.T += Dt; b.V.Z -= 980.*1.3*Dt; FVector P = Bits[k]->GetComponentLocation() + b.V*Dt; const float g = FBarrow::Ground(P); if (P.Z < g + 6. && b.V.Z < 0.) { P.Z = g + 6.; b.V *= FVector(.5, .5, -.28); b.W *= .5f; if (FMath::Abs(b.V.Z) < 45.) { b.V = FVector::ZeroVector; b.W = FRotator::ZeroRotator; } } Bits[k]->SetWorldLocationAndRotation(P, Bits[k]->GetComponentRotation() + b.W*Dt); if (b.T > 3.4f) Bits[k]->SetWorldScale3D(FVector(b.S*FMath::Max(0.f, 1.f - (b.T - 3.4f)/.6f))); if (b.T > 4.f) { Bits[k]->DestroyComponent(); Bits.RemoveAt(k); BitM.RemoveAt(k); } }
-	Hear(Dt); if (!Live) return; HitW = FMath::Max(0.f, HitW - Dt*.9f); const float Br = FMath::Fmod(Clock, 25.f), Out_ = FMath::SmoothStep(14.f, 16.f, Br)*(1.f - FMath::SmoothStep(18.f, 21.5f, Br)); auto S = [&](const TCHAR* N, float v) { UKismetMaterialLibrary::SetScalarParameterValue(this, Live, N, v); };
-	S(TEXT("Wind"), .95f + .35f*FMath::Sin(Clock*.23f) + .2f*FMath::Sin(Clock*.61f + 1.f)); S(TEXT("Breath"), Out_); S(TEXT("Chest"), FMath::SmoothStep(8.f, 13.f, Br)*(1.f - FMath::SmoothStep(14.f, 21.f, Br))); S(TEXT("WakeA"), WakeK[0]); S(TEXT("WakeB"), WakeK[1]);
+	Hear(Dt); if (!Live) return; HitW = FMath::Max(0.f, HitW - Dt*.9f); auto S = [&](const TCHAR* N, float v) { UKismetMaterialLibrary::SetScalarParameterValue(this, Live, N, v); };
+	S(TEXT("Wind"), .95f + .35f*FMath::Sin(Clock*.23f) + .2f*FMath::Sin(Clock*.61f + 1.f)); S(TEXT("WakeA"), WakeK[0]); S(TEXT("WakeB"), WakeK[1]);
 	if (const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0)) UKismetMaterialLibrary::SetVectorParameterValue(this, Live, TEXT("Hero"), FLinearColor(P->GetActorLocation())); UKismetMaterialLibrary::SetVectorParameterValue(this, Live, TEXT("Hit"), FLinearColor(HitP.X, HitP.Y, HitP.Z, HitW));
 }
+UAudioComponent* AHeroMap::Hold(const TCHAR* Name, float Rg) { USoundBase* S = Heard(Name); if (!S) return nullptr; if (USoundWave* W = Cast<USoundWave>(S)) W->bLooping = true; UAudioComponent* C = NewObject<UAudioComponent>(this); C->SetSound(S); C->bAutoActivate = false; C->AttenuationSettings = Range(Rg); C->SetupAttachment(RootComponent); C->RegisterComponent(); return C; }

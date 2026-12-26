@@ -1,6 +1,6 @@
 """python sound_make.py [names or parts of names ...]   makes Barrow's sounds -> Art/map/snd/*.wav and prints what each is like (loudness, peak, seam, shape, weight)."""
 import sys,importlib,traceback; from sound_lib import *; from concurrent.futures import ProcessPoolExecutor
-MODS=[m for m in("sound_steps","sound_things","sound_giant","sound_beds") if os.path.exists(SRC+f"map/{m}.py")]
+MODS=[m for m in("sound_steps","sound_things","sound_giant","sound_beds","sound_under") if os.path.exists(SRC+f"map/{m}.py")]
 def jobs(): return [(m,n,k,Z[n][0]) for m in MODS for Z in [importlib.import_module(m).Z] for n in Z for k in range(Z[n][0])]
 def look(f):
     x,_=sf.read(f,always_2d=True); y=x.mean(1); e=env(y,.02)+1e-9; f0,P=S.welch(y,R,nperseg=8192); P[f0<20]=0; b=lambda a,c:int(round(100*P[(f0>=a)&(f0<c)].sum()/P.sum())); E=e/e.max(); n=30; c=(f0*P).sum()/P.sum()

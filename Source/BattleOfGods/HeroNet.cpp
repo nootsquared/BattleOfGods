@@ -26,7 +26,7 @@ namespace
 	FRotator Turn(uint16 Yaw, uint16 Pitch) { return FRotator(FRotator::DecompressAxisFromShort(Pitch), FRotator::DecompressAxisFromShort(Yaw), 0); }
 }
 void UHeroMove::TickComponent(float Dt, ELevelTick Kind, FActorComponentTickFunction* F) { if (const AHeroCharacter* H = Cast<AHeroCharacter>(CharacterOwner)) if (H->Far()) { ConsumeInputVector(); return; } Super::TickComponent(Dt, Kind, F); }
-void AHeroCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const { Super::GetLifetimeReplicatedProps(OutLifetimeProps); DOREPLIFETIME(AHeroCharacter, Health); DOREPLIFETIME(AHeroCharacter, Team); DOREPLIFETIME(AHeroCharacter, Downs); DOREPLIFETIME(AHeroCharacter, bWait); DOREPLIFETIME(AHeroCharacter, Code); DOREPLIFETIME(AHeroCharacter, Outs); DOREPLIFETIME(AHeroCharacter, Dealt); DOREPLIFETIME(AHeroCharacter, Nick); DOREPLIFETIME(AHeroCharacter, bStill); DOREPLIFETIME_CONDITION(AHeroCharacter, Sync, COND_SkipOwner); }
+void AHeroCharacter::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const { Super::GetLifetimeReplicatedProps(OutLifetimeProps); DOREPLIFETIME(AHeroCharacter, Health); DOREPLIFETIME(AHeroCharacter, Team); DOREPLIFETIME(AHeroCharacter, Downs); DOREPLIFETIME(AHeroCharacter, bWait); DOREPLIFETIME(AHeroCharacter, Code); DOREPLIFETIME(AHeroCharacter, Outs); DOREPLIFETIME(AHeroCharacter, Dealt); DOREPLIFETIME(AHeroCharacter, Took); DOREPLIFETIME(AHeroCharacter, Nick); DOREPLIFETIME(AHeroCharacter, bStill); DOREPLIFETIME_CONDITION(AHeroCharacter, Sync, COND_SkipOwner); }
 void AHeroCharacter::EndPlay(const EEndPlayReason::Type Why) { if (Why == EEndPlayReason::Destroyed) { if (IsValid(Magic)) Magic->Forget(this); if (IsValid(Dash)) Dash->Destroy(); if (IsValid(Cape)) Cape->Destroy(); } Super::EndPlay(Why); }
 FString AHeroCharacter::Called() const { if (Here()) return TEXT("You"); if (bPuppet) return Nick; const APlayerState* P = GetPlayerState(); return P ? P->GetPlayerName() : FString(TEXT("Player")); }
 
@@ -65,7 +65,7 @@ void AHeroCharacter::MultiDeed_Implementation(const FHeroDeed& D) { if (Far()) D
 void AHeroCharacter::Run(const FHeroDeed& D)
 {
 	if (bDown) return; FarRot = Turn(D.Yaw, D.Pitch); AimEye = D.Eye; HoldTill = FPlatformTime::Seconds() + .03;
-	switch (D.Kind) { case DJab: DoCast(FMath::Min(int32(D.Arg), 3)); bBoltDue = false; break; case DBolt: if (Magic) Magic->Bolt(this, FMath::Min(int32(D.Arg), 3)); break; case DSpell: Invoke(D.Arg); break; case DClick: if (Magic) Magic->Click(this, D.Arg > 0); break; case DDash: GoDash(D.Way); break; case DRope: TetherWho = D.Who; break; case DHot: Overheat(); break; }
+	switch (D.Kind) { case DJab: DoCast(FMath::Min(int32(D.Arg), 3)); bBoltDue = false; break; case DBolt: if (Magic) Magic->Bolt(this, FMath::Min(int32(D.Arg), 3)); break; case DSpell: Invoke(D.Arg); break; case DClick: if (Magic) Magic->Click(this, D.Arg > 0); break; case DDash: GoDash(D.Way); break; case DRope: TetherWho = D.Who; break; case DHot: Overheat(); break; case DToss: TossFx(); break; }
 }
 
 // ---------------------------------------------------------------- blows. Only the host ever settles one
@@ -105,7 +105,7 @@ void AHeroMode::Seat(AHeroCharacter* H, bool bNew)
 // everybody out of the lobby and into the arena at once
 void AHeroMode::Go()
 {
-	if (!bWaiting) return; bWaiting = false; TArray<AHeroCharacter*> All; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bPuppet) All.Add(*I); int32 Nt[2] = {}; for (AHeroCharacter* H : All) { Nt[H->Team & 1]++; H->bWait = false; H->Health = 100.f; H->Downs = H->Outs = H->Dealt = 0; }
+	if (!bWaiting) return; bWaiting = false; TArray<AHeroCharacter*> All; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bPuppet) All.Add(*I); int32 Nt[2] = {}; for (AHeroCharacter* H : All) { Nt[H->Team & 1]++; H->bWait = H->bPosed = false; H->WaitAt = FVector::ZeroVector; H->Health = 100.f; H->Downs = H->Outs = H->Dealt = 0; }
 	int32 In[2] = {}, Nb[2] = {}; AHeroState* St = GetGameState<AHeroState>(); if (St) St->Bots(Nt, Nb); const int32 Most = FMath::Max(Nt[0] + Nb[0], Nt[1] + Nb[1]); for (AHeroCharacter* H : All) { const FVector At = AHeroState::Seat(H->Team & 1, In[H->Team & 1]++, Most, H->GetActorLocation().Z); H->Home = At; H->HomeYaw = H->Team ? 180.f : 0.f; H->ForceNetUpdate(); } if (All.Num()) for (int s = 0; s < 2; s++) for (int i = 0; i < Nb[s]; i++) AHeroFoe::Enlist(All[0], s, i, AHeroState::Seat(s, In[s]++, Most, All[0]->GetActorLocation().Z)); if (St) St->Open(); UE_LOG(LogTemp, Display, TEXT("HERO net: the fight starts, %d in"), All.Num());
 }
 void AHeroMode::Regroup()
@@ -130,3 +130,4 @@ void AHeroCharacter::Bot(float Dt)
 	const float c = FMath::Fmod(t, 6.f); if (c > 4.4f && c < 5.4f && Act < 0) Held.Add(EKeys::RightMouseButton); if (int32(t/4.f) != Dn) { Dn = int32(t/4.f); DashWant = Clock; } if (FMath::Fmod(t, 7.f) < .03f) JumpWant = Clock;
 	if (T > SpAt && !IsBusy() && Act < 0) { static const int32 L[33] = { CFlame, CIce, CWall, CSnap, CVolley, CTether, CSteal, CBronze, CStill, CFist, CFlip, CSanc, CEye, CSmoke, CRenew, CCry, CCage, CMirror, CLight, CArrow, CQuake, CPrints, CBlades, CLash, CRecall, CThunder, CChariot, CSerpent, CWave, CBrand, CHands, CStar, CStatue }; int32 One = -1; FParse::Value(FCommandLine::Get(), TEXT("BotSpell="), One); if (Invoke(One >= 0 ? One : L[(Sp + (bHost ? 0 : 7))%33])) { Sp++; SpAt = T + 3.6f; bCk = false; } } else if (Act >= 0 && ActGo > 1.0f && !bCk && Magic) { bCk = true; Magic->Click(this, Act == CTether || Act == CRecall || Act == CBlades); } else if (Act < 0 && c < 3.8f) Bolt();
 }
+void AHeroCharacter::ServerLetGo_Implementation() { if (AHeroState* S = AHeroState::Get(this)) S->LetGo(this); }
