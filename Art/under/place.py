@@ -13,7 +13,7 @@ for k,p in D["cover"]:
     elif k=="L" and len(p)==4 and abs(p[0][1]-p[1][1])>.01:
         a,b=(p[0]+p[3])/2,(p[1]+p[2])/2; d=b-a; L=np.hypot(*d); s=np.hypot(*(p[0]-p[3]))/2/.56; add("SM_Column",a[0],a[1],z+.22,math.degrees(math.atan2(d[1],d[0])),-90,0,(s,s,L/9))
 for k in D["statue"]: x,y,_=D["statue"][k]; add("SM_U_Seat",x,y,ht(x,y)-.34)
-add("SM_God_Zeus",-105.5,3,8.6,180,s=1.75); add("SM_God_Neptune",101,52,8.6,63,s=1.6); add("SM_Wheel",83.0,-23.5,5.2,90,s=(11,9,11))
+add("SM_God_Zeus",-105.5,3,8.6,180,s=1.75); add("SM_God_Neptune",101,52,8.6,63,s=1.6); add("SM_Wheel",80.75,-19.,5.3,90,s=(10,8,10))
 exec(open(r"C:\BattleOfGods\Art\under\dress.py",encoding="utf8").read())
 B=struct.pack("<i",len(T)); n=0
 for (m,far,sh),q in sorted(T.items()): q=np.array(q,'f4'); n+=len(q); e=m.encode(); B+=struct.pack("<i",len(e))+e+struct.pack("<fii",far,int(sh),len(q))+q.astype("<f4").tobytes()

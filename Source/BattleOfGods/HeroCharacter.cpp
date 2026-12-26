@@ -107,25 +107,37 @@ void AHeroCharacter::ShieldSound()
 // ---------------------------------------------------------------- the golden dash
 bool AHeroCharacter::TryDash(const FVector& Way)
 {
-	const bool bAir = GetCharacterMovement()->IsFalling(); if (IsDashing() || Clock - DashAt < DashTime + DashRest || Clock < 3.f || !Ru()[RDash] || (DashWait[0] > 0.f && (DashWait[1] > 0.f || Ru()[RDash] == 1)) || !Able() || (Magic && Magic->Busy(this)) || GetCharacterMovement()->MovementMode == MOVE_Flying) return false; if (bIsCrouched) UnCrouch(); GoDash(Way); Tell(DDash, 0, DashDir); return true;
+	const bool bAir = GetCharacterMovement()->IsFalling(); if (IsDashing() || Clock - DashAt < DashTime + DashRest || Clock < 3.f || !Ru()[RDash] || (DashWait[0] > 0.f && (DashWait[1] > 0.f || Ru()[RDash] == 1)) || !Able() || (Magic && Magic->Busy(this)) || GetCharacterMovement()->MovementMode == MOVE_Flying) return false; 
+	// face to face with a wall there is nowhere to go: no gold, no lurch, and the dash is not used up
+	{
+		const FVector D = (Way.IsNearlyZero() ? FRotator(0, GetControlRotation().Yaw, 0).Vector() : Way).GetSafeNormal2D(), A = GetActorLocation() + FVector(0, 0, 24); FCollisionQueryParams Qw(SCENE_QUERY_STAT(HeroDashWall), false, this); const FCollisionShape Cs = FCollisionShape::MakeCapsule(28.f, 60.f);
+		auto Stop = [&](const FVector& W, FHitResult& H) { return GetWorld()->SweepSingleByChannel(H, A - W*6., A + W*85., FQuat::Identity, ECC_Pawn, Cs, Qw) && H.ImpactNormal.Z < .55 && !Cast<APawn>(H.GetActor()); };
+		FHitResult Hw; if (Stop(D, Hw)) { FVector N = Hw.ImpactNormal.GetSafeNormal2D(); if ((N|D) > -.05) N = Hw.Normal.GetSafeNormal2D(); const FVector Al = D - N*(D|N); FHitResult H2; if ((N|D) < -.66 || Stop(Al.GetSafeNormal2D(), H2)) { DashWant = -10.f; return false; } }
+	}
+	if (bIsCrouched) UnCrouch(); GoDash(Way); Tell(DDash, 0, DashDir); return true;
 }
 void AHeroCharacter::GoDash(const FVector& Way)
 {
 	const bool bAir = GetCharacterMovement()->IsFalling();
-	DashDir = (Way.IsNearlyZero() ? FRotator(0, GetControlRotation().Yaw, 0).Vector() : Way).GetSafeNormal2D(); DashT = 0.f; DashAt = Clock; DashFrom = GetActorLocation(); DashCount++; bAirDash = bAir; DashWait[DashWait[0] > 0.f ? 1 : 0] = DashBack; bGuard = bGuardWas = false; if (ShieldSay) ShieldSay->FadeOut(.05f, 0.f); GetCharacterMovement()->SetMovementMode(MOVE_Flying); GetCharacterMovement()->MaxFlySpeed = 6000.f;
+	DashDir = (Way.IsNearlyZero() ? FRotator(0, GetControlRotation().Yaw, 0).Vector() : Way).GetSafeNormal2D(); DashT = 0.f; DashAt = Clock; DashFrom = DashLast = GetActorLocation(); DashAsk = 0.f; DashGo = 0.f; DashHits = 0; DashCount++; bAirDash = bAir; DashWait[DashWait[0] > 0.f ? 1 : 0] = DashBack; bGuard = bGuardWas = false; if (ShieldSay) ShieldSay->FadeOut(.05f, 0.f); GetCharacterMovement()->SetMovementMode(MOVE_Flying); GetCharacterMovement()->MaxFlySpeed = 6000.f;
 	if (Dash) Dash->Launch(GetActorLocation() + FVector(0, 0, 4), DashDir, GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight());
 	if (DashSounds.Num()) { int32 i = FMath::RandRange(0, DashSounds.Num() - 1); if (i == DashSay) i = (i + 1)%DashSounds.Num(); DashSay = i; UGameplayStatics::SpawnSoundAttached(DashSounds[i], GetRootComponent(), NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, false, .9f, FMath::FRandRange(.97f, 1.03f), 0.f, StepRange); }
 }
 void AHeroCharacter::DashStep(float Dt)
 {
-	BackT += Dt; if (IsDashing())
+	BackT += Dt; if (IsDashing() && !Far() && DashAsk > 1.f)
+	{
+		// a wall in the way ends it there and then, instead of pushing at it until the time is up
+		const float g = FMath::Clamp(float(FVector::Dist2D(GetActorLocation(), DashLast))/DashAsk, 0.f, 1.f); DashGo = FMath::Lerp(DashGo, g, .6f); DashHits = g < .30f ? DashHits + 1 : 0; if (DashHits >= 2) { EndDash(); GetCharacterMovement()->Velocity = FVector::ZeroVector; CamDipV += 60.f; DashGo = 0.f; }
+	}
+	DashLast = GetActorLocation(); if (IsDashing())
 	{
 		// full speed at once, then easing down into his walking pace; worked out from distance, so every frame rate covers the same ground
-		auto Way = [&](float t) { const float u = FMath::Clamp(t/DashTime, 0.f, 1.f), a = .55f; const float Q = u < a ? u : a + (u - a) - FMath::Square(u - a)/(2.f*(1.f - a))*.84f; return Q/(1.f - (1.f - a)*.5f*.84f)*DashLength; }; const float D = Way(DashT + Dt) - Way(DashT); DashT += Dt; UCharacterMovementComponent* M = GetCharacterMovement(); M->Velocity = DashDir*(D/FMath::Max(Dt, 1e-4f)); if (Dash) Dash->Follow(GetActorLocation() + FVector(0, 0, 4)); if (DashT >= DashTime) EndDash();
+		auto Way = [&](float t) { const float u = FMath::Clamp(t/DashTime, 0.f, 1.f), a = .55f; const float Q = u < a ? u : a + (u - a) - FMath::Square(u - a)/(2.f*(1.f - a))*.84f; return Q/(1.f - (1.f - a)*.5f*.84f)*DashLength; }; const float D = Way(DashT + Dt) - Way(DashT); DashT += Dt; UCharacterMovementComponent* M = GetCharacterMovement(); M->Velocity = DashDir*(D/FMath::Max(Dt, 1e-4f)); DashAsk = D; if (Dash) Dash->Follow(GetActorLocation() + FVector(0, 0, 4)); if (DashT >= DashTime) EndDash();
 	}
 	// gold floods over him, he is gone, and at the far end the gold burns off him again
 	const float In = IsDashing() ? DashT/.055f : -1.f; const bool bGone = (IsDashing() && In >= 1.f && DashT < DashTime - .035f) || (bDown && bBurst) || bAway; if (GetMesh()->IsVisible() == bGone) { GetMesh()->SetVisibility(!bGone); GetMesh()->SetCastHiddenShadow(!bGone); if (Spear) Spear->SetCastShadow(!bGone); } const float Out = BackT/.34f; const bool bSkin = IsDashing() || Out < 1.f || (Clock < 3.f && !bPuppet); if (Dash && Clock > .3f && WarmN < 4) { static float Nx = 0.f; if (Clock > Nx || WarmN == 0) { Nx = Clock + .6f; WarmN++; Dash->Warm(FVector(GetActorLocation().X, GetActorLocation().Y, -400.f)); } } if (GoldSkin) { UMaterialInterface* Ov = bSkin ? GoldSkin.Get() : SkinHave > .01f ? SkinM.Get() : nullptr; if (GetMesh()->GetOverlayMaterial() != Ov) GetMesh()->SetOverlayMaterial(Ov); if (bSkin) { GoldSkin->SetScalarParameterValue(TEXT("Cover"), IsDashing() ? FMath::Clamp(In, 0.f, 1.f)*1.25f : 1.25f*FMath::Max(1.f - Out, 0.f)); GoldSkin->SetVectorParameterValue(TEXT("Dir"), FLinearColor(DashDir.X, DashDir.Y, 0, 0)); GoldSkin->SetVectorParameterValue(TEXT("Mid"), FLinearColor(GetActorLocation())); } }
-	auto E = [&](float& X, float G, float R) { X += (G - X)*(1.f - FMath::Exp(-R*Dt)); }; const float Lg = IsDashing() ? 150.f*FMath::Sin(FMath::Min(DashT/DashTime, 1.f)*PI*.62f) : 0.f; const FVector Lt = IsDashing() ? DashDir*Lg : FVector(GetVelocity().X, GetVelocity().Y, 0).GetClampedToMaxSize(RunSpeed)*.060f; Lag += (Lt - Lag)*(1.f - FMath::Exp(-(IsDashing() ? 16.f : 7.5f)*Dt)); E(FovKick, IsDashing() ? 13.f : 0.f, IsDashing() ? 20.f : 6.5f);
+	auto E = [&](float& X, float G, float R) { X += (G - X)*(1.f - FMath::Exp(-R*Dt)); }; const float Lg = IsDashing() ? 150.f*DashGo*DashGo*FMath::Sin(FMath::Min(DashT/DashTime, 1.f)*PI*.62f) : 0.f; const FVector Lt = IsDashing() ? DashDir*Lg : FVector(GetVelocity().X, GetVelocity().Y, 0).GetClampedToMaxSize(RunSpeed)*.060f; Lag += (Lt - Lag)*(1.f - FMath::Exp(-(IsDashing() ? 16.f : 7.5f)*Dt)); E(FovKick, IsDashing() ? 13.f*DashGo*DashGo : 0.f, IsDashing() ? 20.f : 6.5f);
 }
 void AHeroCharacter::EndDash()
 {
@@ -143,13 +155,15 @@ void AHeroCharacter::Tick(float Dt)
 	// the spear steams until it has cooled, and says so when it has
 	if (GloveLock > 0.f) { if (Fx && !bDown) for (SteamDue += Dt*26.f; SteamDue > 1.f; SteamDue -= 1.f) { const FVector P = Spot(1) + Fx->R.VRand()*7.; if (Fx->R.FRand() < .4f) Fx->Sparks(P, FVector::UpVector, 1, 80, 70, PalFire, .9f, .7f); FFxBit& b = Fx->Bit(2, PalAsh, P, GetVelocity()*.4 + FVector(0, 0, 150), Fx->R.FRandRange(.5f, .9f), 9, 34); b.Fade = .16f; } if ((GloveLock -= Dt) <= 0.f) { GloveLock = GloveHeat = 0.f; if (Fx && !bDown) { Fx->Say(TEXT("ShieldBack"), Spot(1), .5f, 1.5f); Fx->Sparks(Spot(1), FVector::UpVector, 12, 240, 160, PalGold, 1.1f, .5f); } } } else if (Clock - HotAt > 1.05f) GloveHeat = FMath::Max(0.f, GloveHeat - Dt*.5f);
 	static const FKey Fire = EKeys::LeftMouseButton, Shield = EKeys::RightMouseButton;
+	static const bool bStk = FParse::Param(FCommandLine::Get(), TEXT("StuckTest")); if (bStk && !bPuppet && !bBot && IsPlayerControlled()) StuckTest(Dt);
 	const float F = (KeyDown(EKeys::W) ? 1.f : 0.f) - (KeyDown(EKeys::S) ? 1.f : 0.f), R = (KeyDown(EKeys::D) ? 1.f : 0.f) - (KeyDown(EKeys::A) ? 1.f : 0.f); const FRotationMatrix Fr(FRotator(0, GetControlRotation().Yaw, 0)); const bool bRoot = Act == CComet || Act == CJudge || (Act == CSerpent && !ActEnd) || ((Act == CEye || Act == CBorrow) && ActGo >= 0 && !ActEnd) || M->MovementMode == MOVE_Flying; const FVector Wish = bRoot ? FVector::ZeroVector : (Fr.GetUnitAxis(EAxis::X)*F + Fr.GetUnitAxis(EAxis::Y)*R).GetClampedToMaxSize(1.f); if (Act >= 0 && Clock - CastAt > .36f) CastAt = Clock - .36f; bSteer = !bGuard && Clock - CastAt >= 1.1f && !KeyDown(Shield) && !M->IsFalling() && !IsDashing() && !bPosed;
 	if (!Wish.IsNearlyZero() && !IsDashing() && !bFar)
 	{
 		if (!bSteer) AddMovementInput(Wish, 1.f); else
 		{
 			// he turns into a new direction and his feet follow him round, instead of gliding sideways under a body that is still turning
-			const float Go = Wish.Rotation().Yaw, Sp0 = M->Velocity.Size2D(); if (Sp0 < 70.f) { MoveYaw = GetActorRotation().Yaw; MoveYawV = BodyV; } const float W0 = GRuns[Style].TurnW; const int32 N = FMath::Clamp(FMath::CeilToInt(Dt/.004f), 1, 24); const float H = Dt/N; for (int i = 0; i < N; i++) { MoveYawV += (FMath::FindDeltaAngleDegrees(MoveYaw, Go)*W0*W0 - MoveYawV*2.f*W0)*H; MoveYaw += MoveYawV*H; }
+			const float Go = Wish.Rotation().Yaw, Sp0 = M->Velocity.Size2D(); const float W0 = GRuns[Style].TurnW*(Sp0 < 70.f ? 1.7f : 1.f);        // held up by a wall he still turns: the way he means to go counts, never the way he happens to face
+			 const int32 N = FMath::Clamp(FMath::CeilToInt(Dt/.004f), 1, 24); const float H = Dt/N; for (int i = 0; i < N; i++) { MoveYawV += (FMath::FindDeltaAngleDegrees(MoveYaw, Go)*W0*W0 - MoveYawV*2.f*W0)*H; MoveYaw += MoveYawV*H; }
 			const float Off = FMath::Abs(FMath::FindDeltaAngleDegrees(MoveYaw, Go)), Keep = FMath::Lerp(1.f, .30f, FMath::SmoothStep(35.f, 150.f, Off)); const FVector D = FRotator(0, MoveYaw, 0).Vector(); const float Sp1 = FMath::Min(Sp0, FMath::Max(RunSpeed*Keep, Sp0 - GRuns[Style].Brake*1.6f*Dt)); M->Velocity = FVector(D.X*Sp1, D.Y*Sp1, M->Velocity.Z); AddMovementInput(D, Keep);
 		}
 	}
@@ -268,15 +282,21 @@ void AHeroCharacter::MoveCamera(float Dt)
 {
 	if (Far()) return; if (bPuppet) { AimEye = GetActorLocation() + FVector(0, 0, 62); return; }
 	// follows with weight sideways and up and down, but never lags behind the aim
-	const float Feet = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); const FVector Goal(GetActorLocation().X, GetActorLocation().Y, Feet + (bIsCrouched ? 62.f : 90.f)); if (!bCam || FVector::DistSquared(Goal, CamP) > 250000.f) { CamP = Goal; CamV = GetVelocity(); bCam = true; }
-	const int32 N = FMath::Clamp(FMath::CeilToInt(Dt/.004f), 1, 24); const float H = Dt/N; for (int i = 0; i < N; i++) { const FVector Tv = GetVelocity(); FVector G = Goal - Tv*(Dt - H*(i + 1)); CamV.X += ((G.X - CamP.X)*900.f - (CamV.X - Tv.X)*60.f)*H; CamV.Y += ((G.Y - CamP.Y)*900.f - (CamV.Y - Tv.Y)*60.f)*H; CamV.Z += ((G.Z - CamP.Z)*240.f - CamV.Z*31.f)*H; CamP += CamV*H; CamDipV += (-CamDip*190.f - CamDipV*19.f)*H; CamDip += CamDipV*H; KickV += (-Kick*420.f - KickV*30.f)*H; Kick += KickV*H; }
+	const float Feet = GetActorLocation().Z - GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); const FVector Goal(GetActorLocation().X, GetActorLocation().Y, Feet + (bIsCrouched ? 62.f : 90.f)); if (!bCam || FVector::DistSquared(Goal, CamP) > 250000.f) { CamP = CamLast = Goal; CamV = GetVelocity(); bCam = true; }
+	// how fast he really moves: pushing at a wall is standing still, whatever his legs say
+	FVector Tru = GetVelocity(); { const FVector Dn = (Goal - CamLast)/FMath::Max(Dt, .001f); if (Dn.Size2D() < Tru.Size2D()*.55) { Tru.X = Dn.X; Tru.Y = Dn.Y; } CamLast = Goal; }
+	const int32 N = FMath::Clamp(FMath::CeilToInt(Dt/.004f), 1, 24); const float H = Dt/N; for (int i = 0; i < N; i++) { const FVector Tv = Tru; FVector G = Goal - Tv*(Dt - H*(i + 1)); CamV.X += ((G.X - CamP.X)*900.f - (CamV.X - Tv.X)*60.f)*H; CamV.Y += ((G.Y - CamP.Y)*900.f - (CamV.Y - Tv.Y)*60.f)*H; CamV.Z += ((G.Z - CamP.Z)*240.f - CamV.Z*31.f)*H; CamP += CamV*H; CamDipV += (-CamDip*190.f - CamDipV*19.f)*H; CamDip += CamDipV*H; KickV += (-Kick*420.f - KickV*30.f)*H; Kick += KickV*H; }
 	auto E = [&](float& X, float G, float R) { X += (G - X)*(1.f - FMath::Exp(-R*Dt)); }; const float Sp = GetVelocity().Size2D(); const FRotator Rt = GetControlRotation(); const float Pt = FRotator::NormalizeAxis(Rt.Pitch); const bool bAim = bGuard || Clock - CastAt < .7f; const float Sc = Magic ? Magic->Scope(this) : 0.f; E(ScopeW, Sc, Sc > ScopeW ? 9.f : 16.f); if (LookDown && Controller) { FRotator Cr = GetControlRotation(); const float p = FRotator::NormalizeAxis(Cr.Pitch); Cr.Pitch = p + (FMath::Min(p, -34.f) - p)*(1.f - FMath::Exp(-7.f*Dt)); Controller->SetControlRotation(Cr); }
 	// close in to fight, draw back to run; a little nearer when looking up, a little farther when looking down
 	{ const float Bw = Magic ? Magic->Broad(this) : 0.f; E(BroadW, Bw, Bw > BroadW ? 3.4f : 2.2f); } const float Far = CameraOffset.Y + (bAim ? -95.f : 0.f) + 390.f*BroadW; E(CamBack, Far*(Pt > 0 ? FMath::Lerp(1.f, .72f, FMath::Min(Pt/50.f, 1.f)) : FMath::Lerp(1.f, 1.08f, FMath::Min(-Pt/50.f, 1.f))), bAim ? 7.f : 3.6f); E(CamSide, CameraOffset.X + (bAim ? 8.f : 0.f) + 62.f*BroadW, 5.f); E(CamUp, CameraOffset.Z, 6.f); E(Fov, BaseView + (bAim ? -3.f : 0.f) + 4.f*FMath::Clamp((Sp - 300.f)/300.f, 0.f, 1.f), 7.f);
-	const FRotationMatrix Mx(Rt), My(FRotator(0, Rt.Yaw, 0)); const FVector Piv = CamP - Lag + FVector(0, 0, CamUp + CamDip), Side = My.GetUnitAxis(EAxis::Y), Bk = -Mx.GetUnitAxis(EAxis::X); FCollisionQueryParams Q(SCENE_QUERY_STAT(HeroCam), false, this); FHitResult Ht; UWorld* W = GetWorld();
+	const FRotationMatrix Mx(Rt), My(FRotator(0, Rt.Yaw, 0)); const FVector Piv0 = CamP + FVector(0, 0, CamUp + CamDip), Side = My.GetUnitAxis(EAxis::Y), Bk = -Mx.GetUnitAxis(EAxis::X); FCollisionQueryParams Q(SCENE_QUERY_STAT(HeroCam), false, this); FHitResult Ht; UWorld* W = GetWorld();
 	// the arena wall is a perfect ring, so the camera is held inside it by arithmetic and can never slip through; anything else is found by a sweep
-	constexpr float Ring = 12150.f; auto Room = [&](const FVector& A, const FVector& D, float Ln) { const float a = D.X*D.X + D.Y*D.Y, b = A.X*D.X + A.Y*D.Y, c = A.X*A.X + A.Y*A.Y - Ring*Ring; if (a > 1e-5f) { const float Ds = b*b - a*c; if (Ds > 0.f) Ln = FMath::Min(Ln, FMath::Max(0.f, (-b + FMath::Sqrt(Ds))/a)); } const float Lo = Feet + 22.f; if (D.Z < -1e-4f) Ln = FMath::Min(Ln, FMath::Max(0.f, float((Lo - A.Z)/D.Z))); if (W->SweepSingleByChannel(Ht, A, A + D*Ln, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(11.f), Q) && !Ht.bStartPenetrating) Ln = FMath::Min(Ln, float(Ht.Distance)); return Ln; };
-	const FVector Sh = Piv + Side*Room(Piv, Side, CamSide); const float Fit = Room(Sh, Bk, CamBack); if (Fit < CamFit) CamFit = Fit; else CamFit = FMath::Min(Fit, CamFit + (Fit - CamFit)*(1.f - FMath::Exp(-6.f*Dt)));
+	constexpr float Ring = 12150.f; auto Hard = [&](const FVector& A, const FVector& D, float Ln) { const float a = D.X*D.X + D.Y*D.Y, b = A.X*D.X + A.Y*D.Y, c = A.X*A.X + A.Y*A.Y - Ring*Ring; if (a > 1e-5f) { const float Ds = b*b - a*c; if (Ds > 0.f) Ln = FMath::Min(Ln, FMath::Max(0.f, (-b + FMath::Sqrt(Ds))/a)); } const float Lo = Feet + 22.f; if (D.Z < -1e-4f) Ln = FMath::Min(Ln, FMath::Max(0.f, float((Lo - A.Z)/D.Z))); return Ln; };
+	auto Room = [&](const FVector& A, const FVector& D, float Ln) { Ln = Hard(A, D, Ln); for (float Rad : { 11.f, 4.f, .5f }) { if (!W->SweepSingleByChannel(Ht, A, A + D*Ln, FQuat::Identity, ECC_Camera, FCollisionShape::MakeSphere(Rad), Q)) break; if (!Ht.bStartPenetrating) { Ln = FMath::Min(Ln, float(Ht.Distance)); break; } if (Rad < 1.f) Ln = FMath::Min(Ln, 6.f); } return Ln; };
+	const float LagN = float(Lag.Size()); const FVector LagD = LagN > 1.f ? -Lag/LagN : FVector::ZeroVector, Piv = LagN > 1.f ? Piv0 + LagD*Room(Piv0, LagD, LagN) : Piv0;
+	// in quickly but never in one frame; out again only once the way has been clear for a moment, so a row of piers does not pump it back and forth
+	auto Glide = [&](float& X, float To, float& Free) { if (To < X - .5f) { Free = 0.f; X += (To - X)*(1.f - FMath::Exp(-17.f*Dt)); } else { Free += Dt; X += (To - X)*(1.f - FMath::Exp(-5.f*FMath::Clamp((Free - .12f)*4.f, 0.f, 1.f)*Dt)); } };
+	Glide(SideFit, Room(Piv, Side, CamSide), SideFree); const FVector Sh = Piv + Side*FMath::Min(SideFit, CamSide); Glide(CamFit, Room(Sh, Bk, CamBack), BackFree); CamFit = FMath::Min(CamFit, Hard(Sh, Bk, CamBack));
 	// pressed against a wall: rise a little, and never look out from inside his head
 	const float Near = 1.f - FMath::SmoothStep(70.f, 190.f, CamFit); FVector Ey = Sh + Bk*CamFit + FVector(0, 0, 16.f*Near); FRotator Vw = Rt; AimEye = Ey; Vw.Pitch -= Kick*.55f; { Trauma = FMath::Max(0.f, Trauma - Dt*1.5f); const float a = Trauma*Trauma, q = Clock*23.f; auto Nz = [&](float o) { return FMath::PerlinNoise1D(q + o); }; Vw.Pitch += a*3.0f*Nz(0); Vw.Yaw += a*2.6f*Nz(40); Vw.Roll += a*3.4f*Nz(80) + RollS; Ey += (My.GetUnitAxis(EAxis::Y)*Nz(120) + FVector(0, 0, Nz(160)))*a*16.f; }
 	{ FVector Ae = Ey; FRotator Ar = Vw; float Af = 60.f; const bool bA = Magic && Magic->Above(this, Ae, Ar, Af); if (bA) { AboveE = Ae; AboveR = Ar; } AboveW += ((bA ? 1.f : 0.f) - AboveW)*(1.f - FMath::Exp(-(bA ? 5.5f : 9.f)*Dt)); if (AboveW > .003f) { const float w = AboveW*AboveW*(3.f - 2.f*AboveW); Ey = FMath::Lerp(Ey, AboveE, w); Vw = FQuat::Slerp(Vw.Quaternion(), AboveR.Quaternion(), w).Rotator(); } }
@@ -304,6 +324,7 @@ void AHeroCharacter::TurnBody(float Dt, const FVector& Wish)
 // ---------------------------------------------------------------- scripted test: -HeroDemo=<name>, writes numbered frames
 void AHeroCharacter::Demo(float Dt)
 {
+	static const bool bStk = FParse::Param(FCommandLine::Get(), TEXT("StuckTest")); if (bStk) { const AHeroState* Ss = AHeroState::Get(this); if (Ss && Ss->Stage == SFight) return; }
 	const float T = Clock - 5.f; APlayerController* PC = Cast<APlayerController>(GetController()); if (!PC) return; Held.Reset(); const float Y0 = 12.f; float Yw = 0.f, Pt = 0.f, Az = 25.f, Ds = 330.f, Hg = 5.f, Fv = 64.f; TArray<float> Shots; float End = 1.f; bool bCastNow = false; static float LastCast = -9.f; bool bPlay = false;
 	auto Hold = [&](FKey K, float A, float B) { if (T >= A && T < B) Held.Add(K); }; auto CastAtT = [&](float A) { if (T >= A && LastCast < A) { bCastNow = true; LastCast = A; } }; auto Row = [&](float A, float S, int N) { for (int i = 0; i < N; i++) Shots.Add(A + S*i); };
 #if WITH_EDITOR
@@ -471,4 +492,29 @@ void AHeroCharacter::Spectate(float Dt)
 	AHeroCharacter* S = Spec.Get(); if ((!S || bNext || (S->bDown && S->DownT > 1.5f)) && L.Num()) { S = L[++SpecN%L.Num()]; if (!bSpec) { bSpec = true; SpP = S->GetActorLocation() + FVector(0, 0, 74); SpR = S->GetControlRotation(); Ln.Blink = 1.f; } Spec = S; } if (!bSpec) return;
 	if (S) { SpP += (S->GetActorLocation() + FVector(0, 0, 74) - SpP)*(1.f - FMath::Exp(-13.f*Dt)); SpR = FQuat::Slerp(SpR.Quaternion(), S->GetControlRotation().Quaternion(), 1.f - FMath::Exp(-11.f*Dt)).Rotator(); SpR.Roll = 0.f; }
 	const FVector F = SpR.Vector(), Sd = FRotationMatrix(FRotator(0, SpR.Yaw, 0)).GetUnitAxis(EAxis::Y); FVector E = SpP + Sd*60. - F*440.; if (E.Size2D() > 12100) { const double z = E.Z; E = E.GetSafeNormal2D()*12100.; E.Z = z; } E.Z = FMath::Max(E.Z, FBarrow::Ground(E, Fx ? Fx->Ground : 0.f) + 26.); Camera->SetWorldLocationAndRotation(E, SpR); Camera->SetFieldOfView(BaseView);
+}
+
+/** the line round everybody but himself: blue for his own side, red for theirs. 1 plain, 2 drawn in ink, 3 friend, 4 enemy */
+void AHeroCharacter::Rim(uint8 V)
+{
+	if (V == RimV) return; RimV = V; auto On = [V](UPrimitiveComponent* C) { if (C) { C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(V); } }; On(GetMesh()); On(Spear); if (Cape) Cape->Rim(V);
+}
+
+/** -StuckTest: runs him face first into walls, piers and things all over the map, then asks him to walk off left, right and back, then to dash at it; says where he could not and how far the picture jumped */
+void AHeroCharacter::StuckTest(float Dt)
+{
+	const AHeroState* St = AHeroState::Get(this); if (!St || St->Stage != SFight || !FBarrow::bOn) return; struct FSpot { FVector P; float Yaw; const TCHAR* W; }; static TArray<FSpot> L; static int32 n = -1; static float t = 0.f, Cmin = 0, Cmax = 0, Fmin = 0, Fmax = 0, Jump = 0, C0 = 0; static FVector A, B; static float g[4]; static int32 Bad = 0, Jumps = 0; bInvul = true;
+	if (!L.Num())
+	{
+		FRandomStream R(7); auto Add = [&](double x, double y, double tx, double ty, const TCHAR* W) { FVector P = FBarrow::W(x, y); if (!FBarrow::Walk(P)) return; P.Z = FBarrow::Ground(P) + 96.; const FVector D = FBarrow::W(tx, ty) - P; L.Add({ P, float(D.Rotation().Yaw), W }); };
+		static const float Pier[][2] = { { -5.5f, -53.5f }, { 8.5f, -53.5f }, { 18, -22.5f }, { -6, 25.2f }, { 6, 25.2f }, { -52, -41.5f }, { -17, -33 }, { 22, -40.5f }, { 54, -31.5f }, { -40.6f, -1 }, { -24.5f, -11.5f } }; for (const auto& q : Pier) for (int k = 0; k < 4; k++) { const double a = k*1.5708 + .4; Add(q[0] + 2.3*FMath::Cos(a), q[1] + 2.3*FMath::Sin(a), q[0], q[1], TEXT("pier")); }
+		Add(77.5, -19, 80.75, -19, TEXT("wheel")); Add(80.75, -10.5, 80.75, -15, TEXT("wheel")); for (int s = -1; s < 2; s += 2) for (double y : { 21.5, 13.5, 5.5 }) { Add(70 + s*17.5, y, 70 + s*21, y, TEXT("rib")); }
+		for (int i = 0; i < 6000 && L.Num() < 96; i++) { const FVector P = FBarrow::W(R.FRandRange(-100.f, 105.f), R.FRandRange(-80.f, 78.f)); if (!FBarrow::Walk(P)) continue; for (int k = 0; k < 12; k++) { const FVector D = FRotator(0, k*30.f + i*7, 0).Vector(); if (FBarrow::Walk(P + D*90.) && !FBarrow::Walk(P + D*190.) && FBarrow::Walk(P - D*200.) && FMath::Abs(FBarrow::Ground(P) - FBarrow::Ground(P - D*200.)) < 60.f) { FVector Q = P; Q.Z = FBarrow::Ground(P) + 96.; L.Add({ Q, float(D.Rotation().Yaw), TEXT("wall") }); break; } } }
+	}
+	static bool bCut = false; if (!bCut) { bCut = true; int32 k = 0; FParse::Value(FCommandLine::Get(), TEXT("StuckPart="), k); TArray<FSpot> M; for (int32 i = 0; i < L.Num(); i++) if (i%4 == k) M.Add(L[i]); L = M; }
+	const float Was = t; t += Dt; auto At = [&](float x) { return Was < x && t >= x; }; const float Cd = float(FVector::Dist(Camera->GetComponentLocation(), GetActorLocation())), Fv = Camera->FieldOfView; auto Go = [&](std::initializer_list<FKey> K) { Held.Reset(); for (const FKey& k : K) Held.Add(k); };
+	if (n < 0 || t > 4.1f) { if (n >= 0 && n < L.Num()) { const bool b = FMath::Max(g[0], g[1]) < 60.f || g[2] < 60.f, j = g[3] < 60.f ? Cmax - Cmin > 40.f || Fmax - Fmin > 3.f : Jump > 110.f; Bad += b; Jumps += j; UE_LOG(LogTemp, Display, TEXT("HERO stuck %d %s at %.1f %.1f: left %.0f right %.0f back %.0f, dash %.0f, camera %.0f, one step %.0f, lens %.1f%s%s"), n, L[n].W, L[n].P.Y/100, L[n].P.X/100, g[0], g[1], g[2], g[3], Cmax - Cmin, Jump, Fmax - Fmin, b ? TEXT("  STUCK") : TEXT(""), j ? TEXT("  JUMPS") : TEXT("")); } n++; t = 0.f; if (n >= L.Num()) { if (n == L.Num()) UE_LOG(LogTemp, Display, TEXT("HERO stuck done: %d places, %d stuck, %d jump"), n, Bad, Jumps); Held.Reset(); if (n == L.Num()) FPlatformMisc::RequestExit(false); return; } SetActorLocation(L[n].P, false, nullptr, ETeleportType::TeleportPhysics); GetCharacterMovement()->Velocity = FVector::ZeroVector; if (Controller) Controller->SetControlRotation(FRotator(-4, L[n].Yaw, 0)); Go({ EKeys::W }); return; }
+	if (Controller) Controller->SetControlRotation(FRotator(-4, L[n].Yaw, 0)); const FVector P = GetActorLocation();
+	if (At(.9f)) { A = P; Go({ EKeys::A }); } if (At(1.35f)) { g[0] = float(FVector::Dist2D(A, P)); Go({ EKeys::D }); } if (At(1.55f)) A = P; if (At(2.1f)) { g[1] = float(FVector::Dist2D(A, P)); SetActorLocation(L[n].P, false, nullptr, ETeleportType::TeleportPhysics); Go({ EKeys::W }); } if (At(2.6f)) { A = P; Go({ EKeys::S }); } if (At(3.05f)) { g[2] = float(FVector::Dist2D(A, P)); SetActorLocation(L[n].P, false, nullptr, ETeleportType::TeleportPhysics); Go({ EKeys::W }); }
+	if (At(3.55f)) { B = P; DashWant = Clock; Cmin = Cmax = C0 = Cd; Fmin = Fmax = Fv; Jump = 0; } if (t > 3.56f) { Cmin = FMath::Min(Cmin, Cd); Cmax = FMath::Max(Cmax, Cd); Fmin = FMath::Min(Fmin, Fv); Fmax = FMath::Max(Fmax, Fv); Jump = FMath::Max(Jump, FMath::Abs(Cd - C0)); C0 = Cd; g[3] = float(FVector::Dist2D(B, P)); }
 }

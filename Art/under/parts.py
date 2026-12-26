@@ -56,7 +56,7 @@ def g_stairs():
     for nme,x0,x1,y0,y1,ax,a,c,h0,h1 in D["stairs"]:
         n=max(1,round(abs(h1-h0)/.20)); 
         for i in range(n):
-            t0,t1=i/n,(i+1)/n; p0,p1=a+(c-a)*t0,a+(c-a)*t1; z=h0+(h1-h0)*(i+(1 if h1>h0 else 0))/n; lo,hi=min(p0,p1),max(p0,p1); up=(c>a)==(h1>h0); lo2,hi2=(lo-.035,hi+.30) if up else (lo-.30,hi+.035); w=(y0-.5,y1+.5) if ax=="x" else (x0-.5,x1+.5); m=max(1,round((w[1]-w[0])/4.6)); of=(b.r.uniform(.25,.75) if m>1 else 0); ed=[w[0]]+[w[0]+(w[1]-w[0])*(k+of)/m for k in range(m) if (k+of)>0.08]+[w[1]]
+            t0,t1=i/n,(i+1)/n; p0,p1=a+(c-a)*t0,a+(c-a)*t1; z=h0+(h1-h0)*(i+(1 if h1>h0 else 0))/n; lo,hi=min(p0,p1),max(p0,p1); up=(c>a)==(h1>h0); lo2,hi2=(lo-.035,hi+.30) if up else (lo-.30,hi+.035); ew=0. if nme.startswith("Pool") else .5; w=(y0-ew,y1+ew) if ax=="x" else (x0-ew,x1+ew); m=max(1,round((w[1]-w[0])/4.6)); of=(b.r.uniform(.25,.75) if m>1 else 0); ed=[w[0]]+[w[0]+(w[1]-w[0])*(k+of)/m for k in range(m) if (k+of)>0.08]+[w[1]]
             for q0,q1 in zip(ed[:-1],ed[1:]): zz=z+b.r.uniform(-.008,.008); b.box(*((lo2,q0+.003,hi2,q1-.003) if ax=="x" else (q0+.003,lo2,q1-.003,hi2)),z-.62,zz,0)
     b.done("SM_U_Stairs",bev=.022,rays=12,dist=.8)
 def vous(b,cx,cy,r,th,dep,along,z,n,a0=0.,a1=math.pi,j=.01,key=0):
@@ -82,12 +82,7 @@ def gate(b,cx,cy,w,along,z,spring,dep=1.7):
     q=max(2,round(w/2.3)); [put(-w/2-.4+(w+.8)*i/q,-w/2-.4+(w+.8)*(i+1)/q-.008,top,top+.34,dep+.35,.004) for i in range(q)]
 def g_arch():
     b=Bl(12)
-    for y in (-53.5,-38.,-22.5): gate(b,-10.25,y,9.5,"y",0,3.6)
-    for y in (-53.5,-22.5): gate(b,13.25,y,9.5,"y",0,3.6)
-    for x in (-52,-27.5,-17): gate(b,x,-37.25,8.5,"x",0,3.4)
-    for x in (22,40.7,54): gate(b,x,-36,9,"x",0,3.5)
-    gate(b,0,25.2,12,"y",.15,3.0); gate(b,7.7,30.75,8.6,"x",.7,2.9); gate(b,13.2,43.6,9.6,"y",2,2.7)
-    gate(b,-40.6,-6.25,10.5,"x",2.4,2.4); gate(b,-24.5,-6.25,10.5,"x",0,3.4); gate(b,-20.5,37,8,"y",2,2.6)
+    for q in D["gates"]: gate(b,*q)
     b.done("SM_U_Arches",m="UArch",dist=2.2)
 def g_ribs():
     b=Bl(21); y0=-9.
@@ -156,6 +151,17 @@ def g_small():
                 mid=((ed[i]+ed[i+1])/2)/(L/2); weak=max(0,1-abs(mid)*1.3)*(1-abs(c-2)/3.4); b.box(-.72+b.r.uniform(-.22,.12)*weak,ed[i]+.01+.03*weak,.72+b.r.uniform(-.12,.22)*weak,ed[i+1]-.01-.03*weak,H*c/nc-(.4 if c==0 else 0),H*(c+1)/nc-.01-.04*weak,.02+.13*weak)
         b.done(nm_,m="UCrack",bev=.05,rays=16,dist=.6)
     b=Bl(51); b.box(-3.5,-3.5,3.5,3.5,-5.3,-.30); b.box(-3.5,-3.5,3.5,3.5,-.30,0); v=b.done("SM_U_Lift",bev=.05,rays=8,keep=True,dist=1.); b=Bl(52); [b.box(*q,-.42,-.10) for q in ((-3.56,-3.56,3.56,-3.44),(-3.56,3.44,3.56,3.56),(-3.56,-3.56,-3.44,3.56),(3.44,-3.56,3.56,3.56))]; w=b.done("t",m="Gold",bev=.02,rays=6,keep=True); outu(join([v,w],"SM_U_Lift"))
+def g_spill():
+    """the mouth in the wall the water comes out of: cheeks, a lintel, a worn sill on brackets, iron bars, the dark behind"""
+    X=34.; b=Bl(61)
+    for sd in (-1,1):
+        for i,(z0,z1) in enumerate(((5.95,6.72),(6.74,7.50),(7.52,8.28))): e=(.10,0.,.06)[i]; x0,x1=sorted((X+sd*1.66,X+sd*(2.55+e))); b.box(x0,-21.4,x1,-19.92+e*.5,z0,z1)
+        x0,x1=sorted((X+sd*1.62,X+sd*1.98)); b.box(x0,-20.4,x1,-19.22,6.52,6.98); x0,x1=sorted((X+sd*.75,X+sd*1.25)); b.box(x0,-21.2,x1,-19.72,5.15,5.92); b.box(x0+.05,-21.2,x1-.05,-20.05,4.62,5.15)
+    b.box(X-1.66,-21.4,X+1.66,-19.34,5.94,6.60)
+    for i in range(5): u=-2.6+i*1.04; b.box(X+u+.01,-21.4,X+u+1.03,-19.84+(.10 if i==2 else 0),8.30-(.10 if i==2 else 0),9.02)
+    b.box(X-2.85,-21.4,X+2.85,-19.70,9.04,9.24); v=b.done("SM_U_Spill",m="UArch",bev=.05,rays=12,keep=True)
+    b=Bl(62); [b.box(X+u-.035,-20.22,X+u+.035,-20.15,6.5,8.3) for u in np.linspace(-1.32,1.32,7)]; b.box(X-1.66,-20.24,X+1.66,-20.13,7.42,7.50); w=b.done("t",m="UIron",bev=.012,rays=6,keep=True)
+    P=[(X-1.7,-20.34,6.5),(X+1.7,-20.34,6.5),(X+1.7,-20.34,8.35),(X-1.7,-20.34,8.35)]; o=mesh_obj("vv",P,[(3,2,1,0)]); u=o.data.uv_layers.new(name="UVMap"); [setattr(u.data[l.index],"uv",(P[l.vertex_index][0]-X,P[l.vertex_index][2]-6.5)) for l in o.data.loops]; o.data.materials.append(mat("UDeep",(.01,.01,.01))); outu(join([v,w,o],"SM_U_Spill"))
 def g_chunk():
     """what flies when stone breaks, about 30 cm across"""
     for i in (1,2,3):

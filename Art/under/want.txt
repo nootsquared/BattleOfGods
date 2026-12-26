@@ -1,1 +1,1 @@
-SM_U_Herm1 SM_U_Herm2 SM_U_Herm3 SM_U_Bust1 SM_U_Bust2 SM_U_Bust3 SM_U_Spout SM_U_Pit
+SM_U_Banner

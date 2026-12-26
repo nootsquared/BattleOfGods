@@ -2,15 +2,26 @@
 ZN=Z["zone"]; NM=list(Z["names"]); LP=np.load(r"C:\BattleOfGods\Art\under\npz\loops.npy",allow_pickle=True); CV=Z["cover"]; SOLID=[]; LAMP=[]; used=[]
 W_=lambda n:"SM_U_"+n
 #          name: width, depth, height above the floor it needs, blocks the way
-SZ=dict(Rack=(4.1,.85,4.0,1),Shields=(4.8,.35,5.3,0),Cell=(4.5,.40,4.1,0),Bust1=(2.7,.80,4.5,1),Bust2=(2.7,.80,4.5,1),Bust3=(2.7,.80,4.5,1),Door=(4.6,.45,5.6,0),Shop=(4.9,.80,4.1,1),Jars=(4.3,.77,3.4,1),Hoist=(5.0,.98,5.1,1),Slabs=(4.9,1.2,3.3,1),Trident=(4.0,.4,5.4,0),Spout=(3.5,1.25,3.8,1),Trophy=(3.2,1.1,4.6,1),Herm1=(1.2,.9,3.1,1),Herm2=(1.2,.9,3.1,1),Herm3=(1.2,.9,3.1,1),Crate=(2.9,2.7,2.5,1),Banner=(2.2,.3,5.4,0),none=(0,0,0,0))
+SZ=dict(Rack=(4.1,1.1,4.0,1),Shields=(4.8,.5,5.3,0),Cell=(4.5,.40,4.1,0),Bust1=(2.7,.80,4.5,1),Bust2=(2.7,.80,4.5,1),Bust3=(2.7,.80,4.5,1),Door=(4.6,.45,5.6,0),Shop=(4.9,.80,4.1,1),Jars=(4.3,.77,3.4,1),Hoist=(5.0,.98,5.1,1),Slabs=(4.9,1.2,3.3,1),Trident=(4.0,.4,5.4,0),Spout=(3.5,1.25,3.8,1),Trophy=(3.2,1.1,4.6,1),Herm1=(1.2,.9,3.1,1),Herm2=(1.2,.9,3.1,1),Herm3=(1.2,.9,3.1,1),Crate=(2.9,2.7,2.5,1),Banner=(3.4,.3,5.4,0),none=(0,0,0,0))
 #          area: what fills the wide spaces in turn, what fills the narrow ones, a torch on every nth pier
 RC={"South stair":(["Shields"],["none"],1),"Court":(["Rack","Shields"],["none"],2),"Columns":(["Slabs"],["none"],0),"Ramp":(["Jars"],["none"],1),"Gallery stair":(["none"],["Herm1"],0),"Gallery":(["Herm1","Herm2","Herm3"],["Herm1","none"],0),"Gallery end":(["Herm2"],["Herm3"],0),"A":(["Trophy"],["none"],1),"Passage":(["Banner"],["none"],1),"Aqueduct":(["Spout"],["none"],0),"Hall stair":(["Banner"],["none"],1),
 "Left arch":(["Cell","none"],["none"],2),"Right arch":(["Shields","Rack"],["none"],2),"Middle":(["Banner"],["none"],1),"Cells":(["Cell"],["none"],1),"Gatehouse":(["Hoist"],["none"],1),"Hall":(["Door","Bust1","Bust2","Bust3"],["Bust2","Bust1"],0),"Balcony":(["Herm3","Herm2"],["Herm1"],0),"Balcony stair":(["none"],["none"],1),"Cages":(["Crate","Cell"],["none"],2),"Wheel":(["Hoist","Jars"],["none"],2),
 "Cross":(["Hoist","Jars"],["none"],2),"B":(["Trident","Spout"],["none"],0),"Tunnel":(["Jars","none"],["none"],1),"B steps":(["Trident"],["none"],0),"Street":(["Shop","Door"],["Herm2"],0),"A steps":(["Trophy","Banner"],["none"],2),"North stair":(["Banner"],["none"],2)}
+# the piers of the arched ways are in the way of everything
+GY,GX=np.mgrid[0:976,0:976]; GX=GX*C-R; GY=GY*C-R; CV=CV.copy()
+for cx,cy,w,al,z_,sp in D["gates"]:
+    U,V=(GX-cx,GY-cy) if al=="y" else (GY-cy,GX-cx); CV[(abs(U)<w/2+.6)&(abs(U)>w/2-.6)&(abs(V)<1.25)]=9
+    for s_ in (-1,1): u=s_*(w/2-.0); SOLID.append((cx+u,cy,.42,.90,0,8.8-z_,1) if al=="y" else (cx,cy+u,.90,.42,0,8.8-z_,1))
+for y,a_,c_ in ((21.5,0,1),(13.5,0,1),(5.5,0,.60),(-2.5,0,.26),(-2.5,.80,1),(-10,.87,1),(5.5,.93,1)):
+    for s_,on in ((-1,a_==0),(1,c_==1)):
+        if on: SOLID.append((70+s_*20.9,y,1.5,1.6,0,4.5,1))
+SOLID.append((80.75,-19,1.05,5.3,0,9.,1))
 def cell(x,y): return int(round((y+R)/C)),int(round((x+R)/C))
 def open_(x,y): j,i=cell(x,y); return 0<=j<976 and 0<=i<976 and FH[j,i]==FH[j,i] and CV[j,i]==0
 cnt={}
-def torch(x,y,z,o,big=False): add(W_("Torch"),x,y,z,o-90,far=90); fx,fy=x+.50*math.cos(math.radians(o)),y+.50*math.sin(math.radians(o)); add(W_("Flame"),fx,fy,z+.10,0,far=120,sh=False); LAMP.append((fx+1.5*math.cos(math.radians(o)),fy+1.5*math.sin(math.radians(o)),z+.7,11,12))
+def torch(x,y,z,o,big=False):
+    if any(math.hypot(x-u,y-v)<(r_+1.2)/2 for u,v,r_ in used): print("no torch over",round(x),round(y)); return
+    used.append((x,y,1.2)); add(W_("Torch"),x,y,z,o-90,far=90); fx,fy=x+.50*math.cos(math.radians(o)),y+.50*math.sin(math.radians(o)); add(W_("Flame"),fx,fy,z+.10,0,far=120,sh=False); LAMP.append((fx+1.5*math.cos(math.radians(o)),fy+1.5*math.sin(math.radians(o)),z+.7,11,12))
 def solid(x,y,a,w,d,h): SOLID.append((x,y,w/2,d/2,a,h))
 def put(n,x,y,a,w):
     """n against the wall at x,y whose run goes at angle a (degrees), the room on its left"""
@@ -25,14 +36,14 @@ def put(n,x,y,a,w):
             if not open_(x+tx*q+nx*d,y+ty*q+ny*d): return False
     if any(math.hypot(x-u,y-v)<(r_+sw)/2 for u,v,r_ in used): return False
     used.append((x,y,sw)); j=ht(x+nx*.9,y+ny*.9)
-    if n=="Banner": add("SM_Banner_Small",x+nx*.02,y+ny*.02,6.45,a+90-180,s=(.9*k_**.5,.95*k_**.5,.80*k_),far=0)
+    if n=="Banner": add("SM_U_Banner",x+nx*.08,y+ny*.08,6.45,a+90-180,s=(.9*k_**.5,.95*k_**.5,.80*k_),far=0)
     elif n=="Crate":
         q=1.62; jx,jy=x+nx*q,y+ny*q; k=len(used)%3; add(W_("Crate"),jx,jy,z-.03,a+(-6,4,9)[k]); solid(jx,jy,a,2.6,2.6,2.4)
         if k==0: add(W_("Crate"),jx-nx*.15,jy-ny*.15,z+2.37,a+12,s=.72)
     elif n.startswith("Herm"): add(W_(n),x+nx*.55,y+ny*.55,z-.03,a); solid(x+nx*.55,y+ny*.55,a,.9,.9,3.0)
     else:
         add(W_(n),x,y,z-.02,a,s=k_)
-        if bl: solid(x+nx*sd/2,y+ny*sd/2,a,sw-.3,sd,sh)
+        if bl or n in("Shields","Cell","Door"): solid(x+nx*sd/2,y+ny*sd/2,a,sw-.3,sd,sh)
     cnt.setdefault(NM[zn(x+nx,y+ny)],[]).append(n); return True
 def zn(x,y): j,i=cell(x,y); v=int(ZN[j,i]); return v if v<len(NM) else 0
 turn={}; tq={}
@@ -87,7 +98,7 @@ for x,y,o_ in ((-9.5,-79.5,0),(9.5,-79.5,0),(-9.5,73.2,0),(9.5,73.2,0),(-14,22.5
 for x0,x1,y,o,ns in ((-10,10,-70,-90,["Shields","Shields","Shields"]),(-10,10,-67,90,["Shields","Shields","Shields"]),(-9,11,65,90,["Ban","Ban","Ban","Ban"]),(-9,11,62,-90,["Ban","Ban","Ban","Ban"])):
     for i,n in enumerate(ns):
         x=x0+(x1-x0)*(i+.5)/len(ns); z=ht(x,y+(1.2 if o>0 else -1.2)); sg=1 if o>0 else -1
-        if n=="Ban": add("SM_Banner_Small",x,y+sg*.42,z+4.75,o-180,s=(.7,.85,.62))
+        if n=="Ban": add("SM_U_Banner",x,y+sg*.42,z+4.75,o-180,s=(.7,.85,.62))
         else: add(W_(n),x,y+sg*.02,z-.35,o-90,s=.94)
 # one big thing by itself where it can be seen from afar
 for x,y in ((-56,-3.4),(-56,9.4),(-68,-3.4),(-68,9.4)):

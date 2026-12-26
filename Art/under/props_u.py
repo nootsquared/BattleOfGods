@@ -38,20 +38,20 @@ def frame_arch(k,w,h,m=MA,dep=.34,th=.34,y=0.,jamb=None):
             for q,rr in ((t0,r),(t0,r+T),(t1,r+T),(t1,r)): P.append((-rr*math.cos(q),yy,zs+.10+rr*math.sin(q)))
         B.hexa(P)
 def void(k,w,h,y=.012,flat=False,m=VO):
-    r=w/2; P=[(-r,0),(r,0)]+([(r,h),(-r,h)] if flat else [(r*math.cos(t),h-r+.10+r*math.sin(t)) for t in np.linspace(0,math.pi,17)]); o=mesh_obj("v",[(x,y,z) for x,z in P],[tuple(range(len(P)))]); k.add(o,m)
+    r=w/2; P=[(-r,0),(r,0)]+([(r,h),(-r,h)] if flat else [(r*math.cos(t),h-r+.10+r*math.sin(t)) for t in np.linspace(0,math.pi,17)]); o=mesh_obj("v",[(x,y,z) for x,z in P],[tuple(range(len(P)))]); u=o.data.uv_layers.new(name="UVMap"); [setattr(u.data[l.index],"uv",(P[l.vertex_index][0],-1-P[l.vertex_index][1] if m==DK else P[l.vertex_index][1])) for l in o.data.loops]; k.add(o,"UDeep")
 # ------------------------------------------------ the armoury
 def p_Rack():
     k=K("SM_U_Rack",3); 
-    for x in (-1.75,1.75): k.box(W,x-.09,x+.09,.12,.32,0,2.95); k.plank(W,(x,.85,.05),(x,.30,1.15),.14,.12); k.box(BZ,x-.12,x+.12,.09,.35,2.86,3.02)
-    for z,y in ((.20,.70),(1.30,.36),(2.55,.36)): k.box(W,-1.95,1.95,y-.13,y-.01,z,z+.16)
-    for i in range(9): x=-1.5+i*.375; spear(k,x,.78,.40,3.0+k.r.uniform(-.12,.25),lean=k.r.uniform(-.05,.05))
-    for x in (-1.0,1.0): shield(k,x,.52,1.55,.56,BZ if x<0 else RD)
+    for x in (-1.75,1.75): k.box(W,x-.09,x+.09,.12,.32,0,2.95); k.plank(W,(x,.95,.05),(x,.30,1.15),.14,.12); k.box(BZ,x-.12,x+.12,.09,.35,2.86,3.02)
+    for z,y in ((.20,.62),(1.30,.36),(2.55,.36)): k.box(W,-1.95,1.95,y-.13,y-.01,z,z+.16)
+    for i in range(9): x=-1.5+i*.375; spear(k,x,.66,.44,3.0+k.r.uniform(-.12,.25),lean=k.r.uniform(-.05,.05))
+    for x in (-1.0,1.0): shield(k,x,.86,1.62,.56,BZ if x<0 else RD); k.box(IR,x-.05,x+.05,.30,.90,1.98,2.06); k.box(IR,x-.05,x+.05,.84,.90,1.80,2.06)
     k.out()
 def p_Shields():
     k=K("SM_U_Shields",4); 
-    for x,z,r,f in ((0,3.25,1.02,RD),(-1.62,2.35,.70,BZ),(1.62,2.35,.70,BZ)): shield(k,x,-.10,z,r,f)
+    for x,z,r,f in ((0,3.25,1.02,RD),(-1.62,2.35,.70,BZ),(1.62,2.35,.70,BZ)): shield(k,x,.19,z,r,f)
     for s in (-1,1):
-        a,b=Vector((-s*1.75,.12,1.35)),Vector((s*1.55,.12,5.0)); k.rod(W,a,b,.035,.03,8); o=lathe("t",[(0,0),(.05,.0),(.04,.10),(.10,.30),(.0,.80)],10); q=Vector((0,0,1)).rotation_difference((b-a).normalized()).to_matrix().to_4x4(); o.data.transform(Matrix.Translation(b)@q@Matrix.Diagonal((1,.4,1,1))); k.add(o,GO,30)
+        yy=.05 if s<0 else .115; a,b=Vector((-s*1.75,yy,1.35)),Vector((s*1.55,yy,5.0)); k.rod(W,a,b,.035,.03,8); o=lathe("t",[(0,0),(.05,.0),(.04,.10),(.10,.30),(.0,.80)],10); q=Vector((0,0,1)).rotation_difference((b-a).normalized()).to_matrix().to_4x4(); o.data.transform(Matrix.Translation(b)@q@Matrix.Diagonal((1,.4,1,1))); k.add(o,GO,30)
     k.out()
 # ------------------------------------------------ cells and beasts
 def p_Cell():
@@ -182,7 +182,7 @@ def p_Trophy():
     for i in range(11): t=math.pi*2*i/11; k.b(RD).box(.33*math.cos(t)-.07,.5+.24*math.sin(t)-.03,.33*math.cos(t)+.07,.5+.24*math.sin(t)+.03,1.50,1.95,.01)
     k.lathe(BZ,[(.20,0),(.215,.03),(.20,.10),(.205,.20),(.17,.33),(.09,.41),(0,.43)],(0,.5,3.12)); 
     C=np.array([[(.028*s,.5-.30*math.cos(t)*r,3.36+.30*math.sin(t)*r) for s,r in ((-1,.70),(-1,1.45),(1,1.45),(1,.70))] for t in np.linspace(-.35,math.pi+.5,20)]); k.add(grid("cr",C,close_u=True),RD,40)
-    shield(k,-1.0,.62,2.25,.55,RD); shield(k,1.0,.62,2.25,.55,BZ); [spear(k,x,.75,.45,3.7,GO,lean=l) for x,l in ((-.35,-1.0),(.35,1.0))]; k.out()
+    shield(k,-1.0,.62,2.25,.55,RD); shield(k,1.0,.62,2.25,.55,BZ); [spear(k,x,.20,.16 if l<0 else .10,3.7,GO,lean=l) for x,l in ((-.35,-1.0),(.35,1.0))]; k.out()
 def p_Stand():      # a tall lamp of bronze that stands by itself on the edge
     k=K("SM_U_Stand",18); [k.rod(BZ,(.42*math.cos(a),.42*math.sin(a),0),(.05*math.cos(a),.05*math.sin(a),1.0),.04,.035,8) for a in (0.5,2.6,4.7)]; k.lathe(BZ,[(0,.9),(.07,.9),(.05,1.2),(.09,1.24),(.05,1.30),(.045,1.9),(.10,1.95),(.06,2.0),(.10,2.02),(.38,2.12),(.50,2.28),(.55,2.30),(.56,2.36),(.50,2.36),(.40,2.22),(0,2.16)]); k.out()
 def p_Pit():      # what is under it all, so that no crack ever shows the sky

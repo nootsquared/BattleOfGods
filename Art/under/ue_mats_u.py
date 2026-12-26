@@ -33,20 +33,20 @@ static const int KEY[7]={255,128,190,162,186,130,254};
 float2 zc=(float2(WP.y,WP.x)/100+float2(VN.y,VN.x)*1.3+122)/244; float2 zk=ZT.SampleLevel(ZTSampler,zc,0).rg*12.75;
 """
 STONEU=N2+KINDS+"""
-float3 N=normalize(VN); float3 w=pow(abs(N),6); w/=(w.x+w.y+w.z); float side=1-saturate(abs(N.z)*1.5); float dist=length(WP-CP)/100; float var=Mask.b, foot=9;
+float3 N=normalize(VN); float3 w=pow(abs(N),6); w/=(w.x+w.y+w.z); float side=1-saturate(abs(N.z)*1.5); float dist=length(WP-CP)/100; float var=Mask.b, vq=Mask.b, foot=9;
 int K=(int)round(zk.x); float pier=Course>.5?step(.5,Mask.a):0; float key=0, trimln=0; int K0=K;
 if(Zoned<.5) K=0; else if(Course<.5){ K=Trim>.5?((K==0||K==4)?1:0):(K==2?4:K); }
 float2 wu=float2(UV.x,(WP.z+880)/100); float seam=9, tone=.5; float2 VP=side>.5?wu+float2(0,floor(WP.x/4000)*0):float2(WP.y,WP.x)/100;
 if(Course>.5){ foot=Mask.b*4; // how a wall is put together: black foot with a marble line, the room's own stone between piers, a carved band under the coping
  float ft=Mask.b*4; int tr=(K==0||K==4)?1:0; if(side>.5){ if(ft<1.30) K=1; else if(ft<1.46) K=0; else if(wu.y>7.86) K=0; else if(wu.y>6.60){ K=(K0==0||K0==4)?1:0; if(wu.y>7.08&&wu.y<7.78){ float2 kq=float2(frac(wu.x/.8)*8,(wu.y-7.08)/.1); key=(KEY[clamp((int)kq.y,0,6)]>>(7-(int)kq.x))&1; } } else if(pier>.5) K=tr; } else K=0;
- float br=(K==2)?1:0; float ch=br>.5?.235:.94; float bw=br>.5?.62:2.15; float row=floor(wu.y/ch); float u=wu.x/bw+frac(row*.5)+f.h(float2(row,7))*.35; float ci=floor(u); float jl=(f.h(float2(ci,row))-.5)*.34, jr=(f.h(float2(ci+1,row))-.5)*.34; float fx=frac(u); if(fx<jl){ ci-=1; } else if(fx>1+jr){ ci+=1; } var=f.h(float2(ci+.5,row+.5)); float a=abs(u-(ci+(f.h(float2(ci,row))-.5)*.34))*bw, b_=abs(u-(ci+1+(f.h(float2(ci+1,row))-.5)*.34))*bw; float vy=wu.y-row*ch; seam=min(min(a,b_),min(vy,ch-vy)); if(br>.5) var=lerp(.5,var,saturate(1.6-dist/28)); if(wu.y>6.98||side<.5||foot<1.02) seam=wu.y>8.6||side<.5?9:min(a,b_); }
-float3 p=WP/Scale+var*float3(17.31,9.17,5.73);
+ float br=(K==2)?1:0; float ch=br>.5?.235:.94; float bw=br>.5?.62:2.15; float row=floor(wu.y/ch); float u=wu.x/bw+frac(row*.5)+f.h(float2(row,7))*.35; float ci=floor(u); float jl=(f.h(float2(ci,row))-.5)*.34, jr=(f.h(float2(ci+1,row))-.5)*.34; float fx=frac(u); if(fx<jl){ ci-=1; } else if(fx>1+jr){ ci+=1; } var=vq=f.h(float2(ci+.5,row+.5)); float a=abs(u-(ci+(f.h(float2(ci,row))-.5)*.34))*bw, b_=abs(u-(ci+1+(f.h(float2(ci+1,row))-.5)*.34))*bw; float vy=wu.y-row*ch; seam=min(min(a,b_),min(vy,ch-vy)); if(br>.5) var=lerp(.5,var,saturate(1.6-dist/28)); if(wu.y>6.98||side<.5||foot<1.02) seam=wu.y>8.6||side<.5?9:min(a,b_); }
+float3 p=WP/Scale+vq*float3(17.31,9.17,5.73);
 #define TRI(T,q) (Texture2DSample(T,T##Sampler,(q).yz)*w.x+Texture2DSample(T,T##Sampler,(q).xz)*w.y+Texture2DSample(T,T##Sampler,(q).xy)*w.z)
 float3 c=TRI(D,p).rgb; float lum=dot(c,.333)/BigMid; float big=dot(TRI(D,WP/(Scale*4.7)).rgb,.333)/BigMid; float n1=f.b(float2(dot(WP.xy,float2(.8,.6)),WP.z)/140,4), n2=f.b(float2(dot(WP.xy,float2(.7,-.71)),WP.z)/38+5,3);
 // two quiet tones of marble with drawn edges, a third in the older stones
-float t=lum*.55+big*.45+(var-.5)*.22; float e=.02+dist*.0006; float3 cl=Zoned>.5?PL[K]:Lo.rgb, cm=Zoned>.5?PM[K]:Mid.rgb, chh=Zoned>.5?PH[K]:Hi.rgb; c=lerp(cl,cm,smoothstep(.86-e,.86+e,t)); c=lerp(c,chh,smoothstep(1.03-e,1.03+e,t)); c*=lerp(.88,1.07,var); c*=lerp(1,lum,.18); c=lerp(c,c*float3(1.03,.96,.86),smoothstep(.5,.54,frac(var*7.7))*.6);
+float t=lum*.55+big*.45+(var-.5)*.22; float e=.02+dist*.0006; float3 cl=Zoned>.5?PL[K]:Lo.rgb, cm=Zoned>.5?PM[K]:Mid.rgb, chh=Zoned>.5?PH[K]:Hi.rgb; c=lerp(cl,cm,smoothstep(.86-e,.86+e,t)); c=lerp(c,chh,smoothstep(1.03-e,1.03+e,t)); c*=lerp(.88,1.07,var); c*=lerp(1,lum,.18); c=lerp(c,c*float3(1.03,.96,.86),smoothstep(.5,.54,frac(vq*7.7))*.6);
 // rain has run down it
-float2 su=float2(dot(WP.xy,float2(-N.y,N.x))/95,WP.z/900); float st=f.b(su*float2(1,1)+var*3,4); c*=lerp(1,.86,smoothstep(.50,.53,st)*side*Streak*smoothstep(9.2,6.5,Course>.5?wu.y:5));
+float2 su=float2(dot(WP.xy,float2(-N.y,N.x))/95,WP.z/900); float st=f.b(su*float2(1,1)+vq*3,4); c*=lerp(1,.86,smoothstep(.50,.53,st)*side*Streak*smoothstep(9.2,6.5,Course>.5?wu.y:5));
 // seams, and arrises rubbed pale
 float px=dist*.0011; float sj=seam+(n2-.44)*.035; float ln=smoothstep(.017+px,.008,sj); c=lerp(c,c*float3(.40,.31,.30),ln*.85*saturate(1.4-dist/((Zoned>.5&&K==2&&Course>.5)?26:90))); c=lerp(c,c*1.10+.015,smoothstep(.075,.05,sj)*(1-ln)*smoothstep(.40,.46,n2)); c=lerp(c,c*1.16+.02,saturate(Mask.g)*EdgeAmt*smoothstep(.30,.42,n2));
 // sand has dried on the foot of it
@@ -70,13 +70,13 @@ FLOORU=N2+KINDS+"""
 int F=(int)round(zk.y); if(length(float2(WP.y,WP.x)/100-float2(-62,3))<19.05) F=0;
 float2 p=float2(WP.y,WP.x)/100; float dist=length(WP-CP)/100, px=dist*.0011; float n1=f.b(p*.22,5), n2=f.b(p*2.7+9,3), n3=f.b(p*9.3,2); float st=Mask.g*2-1;
 // slabs: rings about a totem, straight courses everywhere else. d: metres to the slab's own edge
-float gA=length(p-float2(-62,3)), gB=length(p-float2(67,0)); float ka=0; float2 q=gA<gB?p-float2(-62,3):p-float2(67,0); float r=min(gA,gB), RR=gA<gB?19.05:13.35; float d, id; float2 lc;
+float gA=length(p-float2(-62,3)), gB=length(p-float2(67,0)); float ka=0; float2 q=gA<gB?p-float2(-62,3):p-float2(67,0); float r=min(gA,gB), RR=gA<gB?19.05:13.35; float d, id, it=-1; float2 lc;
 if(r<RR){ float k=floor((r-3.05)/2.06); float r0=3.05+k*2.06; float cnt=max(6,round(6.28318*(r0+1.03)/2.7)); float a=atan2(q.y,q.x)/6.28318*cnt+frac(k*.5)+f.h(float2(k,3)); a=frac(a/cnt+2)*cnt; float ai=floor(a); d=min(min(r-r0,r0+2.06-r),min(a-ai,ai+1-a)*6.28318*r/cnt); id=f.h(float2(ai+.5,k+17.5)); lc=float2((a-ai)*2.7,r-r0); d=min(d,RR-r); ka=fmod(k,3)>1.5?1:0; ka=k<1?2:ka; }
-else if(F==2){ float2 hq=float2(p.x+p.y,p.y-p.x)*.7071/.21; float2 hg=floor(hq); float m6=fmod(hg.x-hg.y+6000,6); if(m6<3){ lc=float2(hq.x-hg.x+m6,hq.y-hg.y); d=min(min(lc.x,3-lc.x),min(lc.y,1-lc.y)); id=f.h(float2(hg.x-m6,hg.y)); } else { float k2=5-m6; lc=float2(hq.x-hg.x,hq.y-hg.y+k2); d=min(min(lc.x,1-lc.x),min(lc.y,3-lc.y)); id=f.h(float2(hg.x+.5,hg.y-k2)); } d*=.21; lc*=.21; id=lerp(.5,id,saturate(1.7-dist/22)); }
+else if(F==2){ float2 hq=float2(p.x+p.y,p.y-p.x)*.7071/.21; float2 hg=floor(hq); float m6=fmod(hg.x-hg.y+6000,6); if(m6<3){ lc=float2(hq.x-hg.x+m6,hq.y-hg.y); d=min(min(lc.x,3-lc.x),min(lc.y,1-lc.y)); id=f.h(float2(hg.x-m6,hg.y)); } else { float k2=5-m6; lc=float2(hq.x-hg.x,hq.y-hg.y+k2); d=min(min(lc.x,1-lc.x),min(lc.y,3-lc.y)); id=f.h(float2(hg.x+.5,hg.y-k2)); } d*=.21; lc*=.21; it=lerp(.5,id,saturate(1.7-dist/22)); }
 else if(F==3){ float2 sg=floor(p/2.4), sl=p-(sg+.5)*2.4; float2 al=abs(sl); float sq=max(al.x,al.y); id=f.h(sg); float rd=length(sl), dia=al.x+al.y; ka=sq>1.02?1:(fmod(sg.x+sg.y+400,2)<.5?(rd<.74?1:0):(dia<1.0?1:0)); float eg=fmod(sg.x+sg.y+400,2)<.5?abs(rd-.74):abs(dia-1.)*.7071; d=min(1.2-sq,min(abs(sq-1.02),eg)); lc=sl; }
 else { float2 s=float2(2.9,2.3); float row=floor(p.y/s.y); float u=p.x/s.x+frac(row*.5)+f.h(float2(row,2))*.3; float ci=floor(u); d=min(min(u-ci,ci+1-u)*s.x,min(p.y-row*s.y,(row+1)*s.y-p.y)); id=f.h(float2(ci+.5,row+.5)); lc=float2((u-ci)*s.x,p.y-row*s.y); d=min(d,r-RR); }
-float an=floor(id*4)*1.5708; float2 mq=f.r2(p,cos(an),sin(an))/5.2+id*17; float3 m0=D.Sample(DSampler,mq).rgb; float lum=dot(m0,.333)/.72, big=dot(D.Sample(DSampler,mq*.21).rgb,.333)/.72; float t=lum*.55+big*.45+(id-.5)*.30; float e=.02+dist*.0006;
-int Q=F==4?4:F; if(F==3) Q=ka>.5?0:3; else if(r<RR){ Q=gA<gB?(ka>1.5?1:ka>.5?3:0):(ka>1.5?1:ka>.5?0:5); } else if(F==1&&id>.86) Q=0; else if(F==5&&id>.55) Q=0; else if(F==0&&id>.88) Q=1; float3 c=lerp(PL[Q],PM[Q],smoothstep(.85-e,.85+e,t)); c=lerp(c,PH[Q],smoothstep(1.02-e,1.02+e,t)); c*=lerp(.87,1.06,id)*lerp(1,lum,.18); c=lerp(c,c*float3(1.04,.95,.84),step(.7,frac(id*9.1))*.7);
+if(it<0) it=id; float an=floor(id*4)*1.5708; float2 mq=f.r2(p,cos(an),sin(an))/5.2+id*17; float3 m0=D.Sample(DSampler,mq).rgb; float lum=dot(m0,.333)/.72, big=dot(D.Sample(DSampler,mq*.21).rgb,.333)/.72; float t=lum*.55+big*.45+(it-.5)*.30; float e=.02+dist*.0006;
+int Q=F==4?4:F; if(F==3) Q=ka>.5?0:3; else if(r<RR){ Q=gA<gB?(ka>1.5?1:ka>.5?3:0):(ka>1.5?1:ka>.5?0:5); } else if(F==1&&id>.86) Q=0; else if(F==5&&id>.55) Q=0; else if(F==0&&id>.88) Q=1; float3 c=lerp(PL[Q],PM[Q],smoothstep(.85-e,.85+e,t)); c=lerp(c,PH[Q],smoothstep(1.02-e,1.02+e,t)); c*=lerp(.87,1.06,it)*lerp(1,lum,.18); c=lerp(c,c*float3(1.04,.95,.84),step(.7,frac(id*9.1))*.7);
 // worn edges, seams packed with dirt, some slabs broken across
 float dj=d+(n2-.44)*.06+(n3-.4)*.018; float ln=smoothstep(.020+px,.010,dj); c=lerp(c,c*1.09+.012,smoothstep(.10,.07,dj)*(1-ln)*smoothstep(.40,.45,n2)); float br=frac(id*31.7); if(br<.22){ float th=br*28; float2 dv=float2(cos(th),sin(th)); float bl=abs(dot(lc-1.25,dv)+(f.b(p*1.9+id*9,3)-.44)*1.1); c=lerp(c,c*float3(.45,.36,.34),smoothstep(.014+px,.004,bl)*.9); }
 c=lerp(c,c*float3(.40,.29,.25),ln*.9*saturate(1.5-dist/(F==2?24:70)));
@@ -105,4 +105,5 @@ for n,s_,c in (("Wood",dict(Scale=150,BigMid=.03,EdgeAmt=.7,Streak=1.,NStr=.35),
   ("Cream",dict(Scale=300,BigMid=.022,EdgeAmt=.2,NStr=.15),((.26,.20,.135),(.40,.325,.225),(.50,.42,.31))),("Void",dict(EdgeAmt=0,NStr=0,TopSand=0),((.002,.002,.003),(.003,.003,.004),(.004,.004,.006)))):
     inst("MI_U"+n,S,{**F0,**s_},dict(zip(("Lo","Mid","Hi"),[(*q,1) for q in c])),{} if n in("Marble","Trav") else BS)
 inst("MI_UFlame",unreal.load_asset("/Game/Colosseum/Materials/M_Flame"),dict(W=74,H=112,Seed=3)); inst("MI_UFlameBig",unreal.load_asset("/Game/Colosseum/Materials/M_Flame"),dict(W=150,H=210,Seed=5))
+for n_ in ("Banner","Fringe"): inst("MI_U"+n_,unreal.load_asset("/Game/Colosseum/Materials/M_Cloth"),dict(UseUV=1,Wind=.16)); MEL.set_material_instance_texture_parameter_value(unreal.load_asset(U+"/MI_U"+n_),"Diffuse",unreal.load_asset("/Game/Colosseum/Textures/T_Banner_D")); EAL.save_asset(U+"/MI_U"+n_)
 print("done mats")

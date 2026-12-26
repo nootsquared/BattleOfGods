@@ -126,7 +126,7 @@ void AHeroMagic::Fly(float Dt)
 		if (F.S < F.Len) continue;
 		UE_LOG(LogTemp, Display, TEXT("HERO arrow struck %.0f away, way %s, went through %d"), F.Len, *D.ToCompactString(), F.Had.Num());
 		// it sticks. A breath of nothing, everything drawn inward, then the sky
-		const FVector E = P, Rim = E.Size2D() > Wall - 380 ? FVector(E.GetSafeNormal2D()*(Wall - 380)) : E, Pt = Floor(Rim); AHeroCharacter* By = F.By; for (int32 k : F.Tr) Fx->End(k); const int32 Body = F.Body; if (Body >= 0) { FFxSolid& B = Fx->At(Body); B.Mode = 5; B.Age = 0; B.Life = 7.f; B.P = E - D*(90.f*Grow); }
+		const FVector E = P, Rim = E.Size2D() > Wall - 380 ? FVector(E.GetSafeNormal2D()*(Wall - 380)) : E, Pt = Floor(Rim); AHeroCharacter* By = F.By; for (int32 k : F.Tr) Fx->End(k); for (int32 g : F.Gates) Fx->Wipe(g, .30f); F.Gates.Reset(); Fx->Wipe(F.Rift, .9f); const int32 Body = F.Body; if (Body >= 0) { FFxSolid& B = Fx->At(Body); B.Mode = 5; B.Age = 0; B.Life = 7.f; B.P = E - D*(90.f*Grow); }
 		Fx->Bloom(PalLight, E, 720, .5f, 22, 26, .4f, .8f, -D); Fx->Sparks(E, -D + Up*.5, 60, 1700, 900, PalLight, 1.9f, .8f); Fx->Dust(Pt, 80, 18, 1500, 210, PalSand, 1.7f, 200); Fx->Mark(GCrack, PalLight, Pt, 620, 7.f, .12f); Fx->Mark(GWave, PalSand, Pt, 900, .7f); Fx->Lamp(E - D*150., PalLight, 420, .5f, 4200); Fx->Shake(Pt, .7f, 9000); HitStop(.05f); Falls++;
 		const FVector Near_ = Ear(Pt); Fx->Say(TEXT("ArrowStick"), Near_, 1.f); Fx->Say(TEXT("ArrowSuck"), Near_, 1.f, 1.f, nullptr, .06f);
 		for (int k = 0; k < 4; k++) { FFxSwirl& W = Fx->Swirl(k%2 ? PalLight : PalGold, Pt + Up*30., 1700.f - 240.f*k, 30.f, 20.f + 90.f*k, 60.f, .60f, 9, .75f + .1f*k, 34); W.Len = .5f; } Fx->Dust(Pt, 1300, 30, -1900, 170, PalSand, .9f, 40);
