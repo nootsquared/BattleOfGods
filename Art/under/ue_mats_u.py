@@ -14,7 +14,10 @@ for n in ("Hero","Hit"):
     if n not in hv: q=unreal.CollectionVectorParameter(); q.set_editor_property("parameter_name",n); q.set_editor_property("default_value",unreal.LinearColor(0,0,0,0)); vp.append(q)
 mpc.set_editor_property("scalar_parameters",sp); mpc.set_editor_property("vector_parameters",vp); EAL.save_loaded_asset(mpc)
 def live(m,n,y=0): return ex(m,unreal.MaterialExpressionCollectionParameter,-900,y,collection=mpc,parameter_name=n)
-N2=NOISE.replace("}; F f;",""" float2 r2(float2 p,float a,float b){ return float2(p.x*a-p.y*b,p.x*b+p.y*a); }
+N2=NOISE.replace("}; F f;",""" float h3(int3 k){ uint n=uint(k.x)*1597334677u ^ uint(k.y)*3812015801u ^ uint(k.z)*2798796415u; n=(n^(n>>15))*2246822519u; n=(n^(n>>13))*3266489917u; n^=n>>16; return float(n>>8)/16777215.0; }
+ float v3(float3 p){ float3 g=floor(p),t=p-g; int3 k=int3(g); t=t*t*(3-2*t); return lerp(lerp(lerp(h3(k),h3(k+int3(1,0,0)),t.x),lerp(h3(k+int3(0,1,0)),h3(k+int3(1,1,0)),t.x),t.y),lerp(lerp(h3(k+int3(0,0,1)),h3(k+int3(1,0,1)),t.x),lerp(h3(k+int3(0,1,1)),h3(k+int3(1,1,1)),t.x),t.y),t.z); }
+ float b3(float3 p,int o){ float a=.5,s=0; for(int k=0;k<o;k++){ s+=a*v3(p); p=float3(p.x*.8+p.y*.6,p.y*.8-p.x*.6,p.z).yzx*2.03+17.1; a*=.5; } return s; }
+ float2 r2(float2 p,float a,float b){ return float2(p.x*a-p.y*b,p.x*b+p.y*a); }
  float2 h2(float2 p){ return float2(h(p+.13),h(p+37.3)); }
  // long breaks in the stone, with gold run into them. x: how far from the line in metres, y: how wide it is there
  float2 vein(float2 p,float s){ float2 w=float2(b(p*.33+3,3),b(p*.33+17,3))-.45; float2 q=(p+w*5.5+(float2(b(p*1.7,2),b(p*1.7+9,2))-.4)*.55)/s; float2 g=floor(q),fr=frac(q); float2 mr=0,mg=0; float md=9; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ float2 o=float2(i,j); float2 r=o+h2(g+o)*.9-fr; float d=dot(r,r); if(d<md){ md=d; mr=r; mg=o; } }
@@ -40,13 +43,13 @@ float2 wu=float2(UV.x,(WP.z+880)/100); float seam=9, tone=.5; float2 VP=side>.5?
 if(Course>.5){ foot=Mask.b*4; // how a wall is put together: black foot with a marble line, the room's own stone between piers, a carved band under the coping
  float ft=Mask.b*4; int tr=(K==0||K==4)?1:0; if(side>.5){ if(ft<1.30) K=1; else if(ft<1.46) K=0; else if(wu.y>7.86) K=0; else if(wu.y>6.60){ K=(K0==0||K0==4)?1:0; if(wu.y>7.08&&wu.y<7.78){ float2 kq=float2(frac(wu.x/.8)*8,(wu.y-7.08)/.1); key=(KEY[clamp((int)kq.y,0,6)]>>(7-(int)kq.x))&1; } } else if(pier>.5) K=tr; } else K=0;
  float br=(K==2)?1:0; float ch=br>.5?.235:.94; float bw=br>.5?.62:2.15; float row=floor(wu.y/ch); float u=wu.x/bw+frac(row*.5)+f.h(float2(row,7))*.35; float ci=floor(u); float jl=(f.h(float2(ci,row))-.5)*.34, jr=(f.h(float2(ci+1,row))-.5)*.34; float fx=frac(u); if(fx<jl){ ci-=1; } else if(fx>1+jr){ ci+=1; } var=vq=f.h(float2(ci+.5,row+.5)); float a=abs(u-(ci+(f.h(float2(ci,row))-.5)*.34))*bw, b_=abs(u-(ci+1+(f.h(float2(ci+1,row))-.5)*.34))*bw; float vy=wu.y-row*ch; seam=min(min(a,b_),min(vy,ch-vy)); if(br>.5) var=lerp(.5,var,saturate(1.6-dist/28)); if(wu.y>6.98||side<.5||foot<1.02) seam=wu.y>8.6||side<.5?9:min(a,b_); }
-float3 p=WP/Scale+vq*float3(17.31,9.17,5.73);
+float3 QP=WP-OP*Rides; float3 p=QP/Scale+vq*float3(17.31,9.17,5.73);
 #define TRI(T,q) (Texture2DSample(T,T##Sampler,(q).yz)*w.x+Texture2DSample(T,T##Sampler,(q).xz)*w.y+Texture2DSample(T,T##Sampler,(q).xy)*w.z)
-float3 c=TRI(D,p).rgb; float lum=dot(c,.333)/BigMid; float big=dot(TRI(D,WP/(Scale*4.7)).rgb,.333)/BigMid; float n1=f.b((side>.15?float2(dot(WP.xy,float2(.8,.6)),WP.z):WP.xy+WP.z*3)/140,4), n2=f.b((side>.15?float2(dot(WP.xy,float2(.7,-.71)),WP.z):WP.xy+WP.z*3)/38+5,3);
+float3 c=TRI(D,p).rgb; float lum=dot(c,.333)/BigMid; float big=dot(TRI(D,QP/(Scale*4.7)).rgb,.333)/BigMid; float n1=.44+(f.b3(QP/125,4)-.44)*1.25, n2=.44+(f.b3(QP/34+5,3)-.44)*1.25;
 // two quiet tones of marble with drawn edges, a third in the older stones
 float t=lum*.55+big*.45+(var-.5)*.22; float e=.02+dist*.0006; float3 cl=Zoned>.5?PL[K]:Lo.rgb, cm=Zoned>.5?PM[K]:Mid.rgb, chh=Zoned>.5?PH[K]:Hi.rgb; c=lerp(cl,cm,smoothstep(.86-e,.86+e,t)); c=lerp(c,chh,smoothstep(1.03-e,1.03+e,t)); c*=lerp(.88,1.07,var); c*=lerp(1,lum,.18); c=lerp(c,c*float3(1.03,.96,.86),smoothstep(.5,.54,frac(vq*7.7))*.6);
 // rain has run down it
-float2 su=float2(dot(WP.xy,float2(-N.y,N.x))/95,WP.z/900); float st=f.b(su*float2(1,1)+vq*3,4); c*=lerp(1,.86,smoothstep(.50,.53,st)*side*Streak*smoothstep(9.2,6.5,Course>.5?wu.y:5));
+float2 su=float2(Course>.5?UV.x*1.05:dot(QP.xy,float2(-N.y,N.x))/95,QP.z/900); float st=f.b(su*float2(1,1)+vq*3,4); c*=lerp(1,.86,smoothstep(.50,.53,st)*side*Streak*smoothstep(9.2,6.5,Course>.5?wu.y:5));
 // seams, and arrises rubbed pale
 float px=dist*.0011; float sj=seam+(n2-.44)*.035; float ln=smoothstep(.017+px,.008,sj); c=lerp(c,c*float3(.40,.31,.30),ln*.85*saturate(1.4-dist/((Zoned>.5&&K==2&&Course>.5)?26:90))); c=lerp(c,c*1.10+.015,smoothstep(.075,.05,sj)*(1-ln)*smoothstep(.40,.46,n2)); c=lerp(c,c*1.16+.02,saturate(Mask.g)*EdgeAmt*smoothstep(.30,.42,n2));
 // sand has dried on the foot of it
@@ -62,8 +65,8 @@ def ends(m,c,rough=.95): MEL.connect_material_property(c,"return",P.MP_BASE_COLO
 SAND=(.30,.19,.095,1)
 def zt(m): return ex(m,unreal.MaterialExpressionTextureObject,-900,-800,texture=unreal.load_asset('/Game/Under/Textures/T_UnderZone'),sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
 def stoneu():
-    m=new("M_UStone"); m.set_editor_property("tangent_space_normal",False); I=dict(WP=ex(m,unreal.MaterialExpressionWorldPosition,-900,-700),VN=ex(m,unreal.MaterialExpressionVertexNormalWS,-900,-600),CP=ex(m,unreal.MaterialExpressionCameraPositionWS,-900,-650),UV=ex(m,unreal.MaterialExpressionTextureCoordinate,-900,-560),Mask=mask(m),D=tx(m,"Diffuse",T("T_Marble_D")),NT=tx(m,"NormalTex",T("T_Marble_N"),100,True),ZT=zt(m),WakeA=live(m,"WakeA"),WakeB=live(m,"WakeB"))
-    for i,(n,d) in enumerate(dict(Zoned=0,Trim=0,Scale=520,BigMid=.72,Course=0,GoldAmt=0,Streak=.5,Dust=0,TopSand=0,EdgeAmt=.7,NStr=.22).items()): I[n]=sc(m,n,d,200+i*60)
+    m=new("M_UStone"); m.set_editor_property("tangent_space_normal",False); I=dict(WP=ex(m,unreal.MaterialExpressionWorldPosition,-900,-700),VN=ex(m,unreal.MaterialExpressionVertexNormalWS,-900,-600),CP=ex(m,unreal.MaterialExpressionCameraPositionWS,-900,-650),UV=ex(m,unreal.MaterialExpressionTextureCoordinate,-900,-560),Mask=mask(m),D=tx(m,"Diffuse",T("T_Marble_D")),NT=tx(m,"NormalTex",T("T_Marble_N"),100,True),ZT=zt(m),WakeA=live(m,"WakeA"),WakeB=live(m,"WakeB"),OP=ex(m,unreal.MaterialExpressionObjectPositionWS,-900,-750))
+    for i,(n,d) in enumerate(dict(Rides=0,Zoned=0,Trim=0,Scale=520,BigMid=.72,Course=0,GoldAmt=0,Streak=.5,Dust=0,TopSand=0,EdgeAmt=.7,NStr=.22).items()): I[n]=sc(m,n,d,200+i*60)
     for i,(n,d) in enumerate(dict(Lo=(.60,.50,.39,1),Mid=(.74,.655,.54,1),Hi=(.83,.755,.645,1),SandC=SAND,CavTint=(.46,.36,.42,1)).items()): I[n]=vc(m,n,d,800+i*80)
     ends(m,custom(m,STONEU,I,extra=[("NormalWS",CT.CMOT_FLOAT3),("Em",CT.CMOT_FLOAT3)])); return m
 FLOORU=N2+KINDS+"""
@@ -97,7 +100,7 @@ def inst(n,parent,s={},v={},t={}):
     p=f"{U}/{n}"; m=unreal.load_asset(p) if EAL.does_asset_exist(p) else AT.create_asset(n,U,unreal.MaterialInstanceConstant,unreal.MaterialInstanceConstantFactoryNew()); MEL.set_material_instance_parent(m,parent)
     [MEL.set_material_instance_scalar_parameter_value(m,a,b) for a,b in s.items()]; [MEL.set_material_instance_vector_parameter_value(m,a,unreal.LinearColor(*b)) for a,b in v.items()]; [MEL.set_material_instance_texture_parameter_value(m,a,T(b)) for a,b in t.items()]; MEL.update_material_instance(m); EAL.save_loaded_asset(m); return m
 S=stoneu(); flooru(); BS=dict(Diffuse="T_Basalt_D",NormalTex="T_Basalt_N")
-inst("MI_UWall",S,dict(Zoned=1,Course=1,GoldAmt=1,Dust=.42,TopSand=.35)); inst("MI_ULedge",S,dict(Zoned=1,Course=0,GoldAmt=.8,Dust=.0,TopSand=0)); inst("MI_UArch",S,dict(Zoned=1,Trim=1,GoldAmt=.3,TopSand=.6)); inst("MI_UBlock",S,dict(Zoned=1,GoldAmt=0,TopSand=.8)); inst("MI_UCrack",S,dict(GoldAmt=0,EdgeAmt=.9),dict(Lo=(.27,.22,.165,1),Mid=(.40,.335,.26,1),Hi=(.50,.43,.345,1)))
+inst("MI_UWall",S,dict(Zoned=1,Course=1,GoldAmt=1,Dust=.42,TopSand=.35)); inst("MI_ULedge",S,dict(Zoned=1,Course=0,GoldAmt=.8,Dust=.0,TopSand=0)); inst("MI_UArch",S,dict(Zoned=1,Trim=1,GoldAmt=.3,TopSand=.6)); inst("MI_UBlock",S,dict(Zoned=1,GoldAmt=0,TopSand=.8)); inst("MI_ULift",S,dict(Zoned=1,GoldAmt=0,TopSand=.8,Rides=1)); inst("MI_UCrack",S,dict(GoldAmt=0,EdgeAmt=.9),dict(Lo=(.27,.22,.165,1),Mid=(.40,.335,.26,1),Hi=(.50,.43,.345,1)))
 inst("MI_UDark",S,dict(Scale=380,BigMid=.022,EdgeAmt=.6,NStr=.4,TopSand=.4),dict(Lo=(.022,.019,.028,1),Mid=(.036,.031,.042,1),Hi=(.055,.047,.058,1)),BS); inst("MI_UBronze",S,dict(Scale=200,BigMid=.022,EdgeAmt=1.,Streak=.8,NStr=.3),dict(Lo=(.085,.045,.018,1),Mid=(.135,.072,.028,1),Hi=(.21,.115,.045,1)),BS)
 F0=dict(GoldAmt=0,TopSand=.25,Dust=0)
 for n,s_,c in (("Wood",dict(Scale=150,BigMid=.03,EdgeAmt=.7,Streak=1.,NStr=.35),((.050,.024,.012),(.088,.044,.021),(.14,.075,.037))),("Iron",dict(Scale=200,BigMid=.022,EdgeAmt=1.,NStr=.4),((.012,.012,.015),(.024,.023,.027),(.055,.050,.052))),("Gold",dict(Scale=200,BigMid=.022,EdgeAmt=1.,NStr=.25),((.21,.095,.014),(.36,.185,.032),(.60,.36,.085))),
@@ -106,4 +109,5 @@ for n,s_,c in (("Wood",dict(Scale=150,BigMid=.03,EdgeAmt=.7,Streak=1.,NStr=.35),
     inst("MI_U"+n,S,{**F0,**s_},dict(zip(("Lo","Mid","Hi"),[(*q,1) for q in c])),{} if n in("Marble","Trav") else BS)
 inst("MI_UFlame",unreal.load_asset("/Game/Colosseum/Materials/M_Flame"),dict(W=74,H=112,Seed=3)); inst("MI_UFlameBig",unreal.load_asset("/Game/Colosseum/Materials/M_Flame"),dict(W=150,H=210,Seed=5))
 for n_ in ("Banner","Fringe"): inst("MI_U"+n_,unreal.load_asset("/Game/Colosseum/Materials/M_Cloth"),dict(UseUV=1,Wind=.16)); MEL.set_material_instance_texture_parameter_value(unreal.load_asset(U+"/MI_U"+n_),"Diffuse",unreal.load_asset("/Game/Colosseum/Textures/T_Banner_D")); EAL.save_asset(U+"/MI_U"+n_)
+lf=unreal.load_asset('/Game/Under/Meshes/SM_U_Lift'); lf.set_material(0,unreal.load_asset(U+'/MI_ULift')); EAL.save_loaded_asset(lf); print('lift slots',[str(q.material_slot_name) for q in lf.static_materials]); cb=unreal.load_asset('/Game/Colosseum/Meshes/SM_Column').get_bounding_box(); print('column box',cb.min,cb.max)
 print("done mats")

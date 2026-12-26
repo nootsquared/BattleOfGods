@@ -18,9 +18,10 @@ for y,a_,c_ in ((21.5,0,1),(13.5,0,1),(5.5,0,.60),(-2.5,0,.26),(-2.5,.80,1),(-10
 SOLID.append((80.75,-19,1.05,5.3,0,9.,1))
 def cell(x,y): return int(round((y+R)/C)),int(round((x+R)/C))
 def open_(x,y): j,i=cell(x,y); return 0<=j<976 and 0<=i<976 and FH[j,i]==FH[j,i] and CV[j,i]==0
-cnt={}
+cnt={}; PIERS=[(cx+s_*w/2,cy) if al=="y" else (cx,cy+s_*w/2) for cx,cy,w,al,z_,sp in D["gates"] for s_ in (-1,1)]
 def torch(x,y,z,o,big=False):
     if any(math.hypot(x-u,y-v)<(r_+1.2)/2 for u,v,r_ in used): print("no torch over",round(x),round(y)); return
+    if any(math.hypot(x-u,y-v)<1.9 for u,v in PIERS): print('no torch in the arch at',round(x),round(y)); return
     used.append((x,y,1.2)); add(W_("Torch"),x,y,z,o-90,far=90); fx,fy=x+.50*math.cos(math.radians(o)),y+.50*math.sin(math.radians(o)); add(W_("Flame"),fx,fy,z+.10,0,far=120,sh=False); LAMP.append((fx+1.5*math.cos(math.radians(o)),fy+1.5*math.sin(math.radians(o)),z+.7,11,12))
 def solid(x,y,a,w,d,h): SOLID.append((x,y,w/2,d/2,a,h))
 def put(n,x,y,a,w):
@@ -31,6 +32,7 @@ def put(n,x,y,a,w):
     zs=[ht(x+tx*q+nx*.9,y+ty*q+ny*.9) for q in (-sw/2,0,sw/2)]; z=zs[1]
     k_=1. if n.startswith('Herm') else min(1.,((5.35 if n=='Banner' else 6.62)-z)/(sh-(.6 if n=='Banner' else 0))); sw*=k_; sd*=k_; sh*=k_
     if max(zs)-min(zs)>.30 or k_<(.55 if n=='Banner' else .70): return False
+    if any(abs(ht(x+tx*q+nx*d,y+ty*q+ny*d)-z)>.30 for q in (-sw/2,0,sw/2) for d in (.5,sd*.6,sd+.3)): return False       # not half in a step or a ledge
     for q in np.linspace(-sw/2,sw/2,5):
         for d in np.arange(.5,sd+(2.7 if bl else 1.6),.25):
             if not open_(x+tx*q+nx*d,y+ty*q+ny*d): return False
@@ -90,7 +92,7 @@ def seek(area,n,num,gap=6.):
                 if len(got)>=num: return
                 m=p[i]+t*q
                 if NM[zn(*(m+nn*1.2))]==area and all(np.hypot(*(m-g))>gap for g in got) and put(n,*m,math.degrees(math.atan2(t[1],t[0])),99): got.append(m)
-for a_ in (("Wheel","Hoist",3),("Gatehouse","Hoist",2),("Gatehouse","Shields",2),("South stair","Shields",4),("North stair","Banner",4),("Ramp","Jars",1),("Ramp","Banner",2),("Aqueduct","Spout",1),("Passage","Banner",2),("Cages","Crate",3),("Cages","Cell",2),("Columns","Slabs",3),("Hall stair","Herm1",2),("Balcony stair","Herm2",2),("Balcony","Bust2",2),("Right arch","Rack",3),("A steps","Trophy",3)): seek(*a_)
+for a_ in (("A","Spout",1),("Wheel","Hoist",3),("Gatehouse","Hoist",2),("Gatehouse","Shields",2),("South stair","Shields",4),("North stair","Banner",4),("Ramp","Jars",1),("Ramp","Banner",2),("Aqueduct","Spout",1),("Passage","Banner",2),("Cages","Crate",3),("Cages","Cell",2),("Columns","Slabs",3),("Hall stair","Herm1",2),("Balcony stair","Herm2",2),("Balcony","Bust2",2),("Right arch","Rack",3),("A steps","Trophy",3)): seek(*a_)
 for x,y,o_ in ((-9.5,-79.5,0),(9.5,-79.5,0),(-9.5,73.2,0),(9.5,73.2,0),(-14,22.5,0),(-70,-23,0),(-57,-23,0)):
     if open_(x,y): z=ht(x,y); add(W_("Stand"),x,y,z-.02,40); add(W_("FlameBig"),x,y,z+2.16,0,sh=False); LAMP.append((x,y,z+3.4,26,13)); solid(x,y,0,.7,.7,2.4)
     else: print("no room",x,y)
@@ -104,7 +106,7 @@ for x0,x1,y,o,ns in ((-10,10,-70,-90,["Shields","Shields","Shields"]),(-10,10,-6
 for x,y in ((-56,-3.4),(-56,9.4),(-68,-3.4),(-68,9.4)):
     if open_(x,y): z=ht(x,y); add(W_("Stand"),x,y,z-.02,40,s=1.0); add(W_("FlameBig"),x,y,z+2.16,0,sh=False); LAMP.append((x,y,z+3.4,26,13)); solid(x,y,0,.7,.7,2.4)
 add(W_("Pit"),0,0,0,0,sh=False); add(W_("Crane"),-66.,-72.5,8.75,55)
-FIRES=list(LAMP); LAMP=[l for l in LAMP if all(open_(l[0]+.9*math.cos(q),l[1]+.9*math.sin(q)) for q in np.linspace(0,6.28,9))]; print('lit',len(LAMP),'of',len(FIRES))
+SOLID+=BASES; FIRES=list(LAMP); LAMP=[l for l in LAMP if all(open_(l[0]+.9*math.cos(q),l[1]+.9*math.sin(q)) for q in np.linspace(0,6.28,9))]; print('lit',len(LAMP),'of',len(FIRES))
 s_="\n".join(" ".join(f"{q:.3f}" for q in e) for e in SOLID); open(r"C:\BattleOfGods\Content\Under\Data\solid.txt","w").write(s_)
 open(r"C:\BattleOfGods\Content\Under\Data\life.txt","w").write("\n".join([f"LAMP {x:.2f} {y:.2f} {z:.2f} 1 .46 .14 {i} {r_}" for x,y,z,i,r_ in LAMP]+[f"LOOP StreamRun {x} {y} {z} .8 16" for x,y,z in ((-11,-16,-1.8),(12,-16,-1.8),(33,-16,-1.8))]+[f"LOOP Brazier {x:.1f} {y:.1f} {z:.1f} .5 7" for x,y,z,_,_ in FIRES]))
 print({a:{b:v.count(b) for b in sorted(set(v))} for a,v in cnt.items()}); print("torches",len(LAMP),"solid",len(SOLID))

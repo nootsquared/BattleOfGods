@@ -82,7 +82,7 @@ void AHeroCharacter::MultiHurt_Implementation(const FHeroBlow& B, uint8 Res, flo
 void AHeroCharacter::MultiFall_Implementation() { if (!bDown) Fall(); }
 void AHeroCharacter::PlaceAt(const FVector& At, float Yaw)
 {
-	Home = At; HomeYaw = Yaw; Snaps.Reset(); Deeds.Reset(); DeafTill = FPlatformTime::Seconds() + .7; SetActorLocationAndRotation(FVector(At.X, At.Y, (FBarrow::bOn ? FBarrow::Ground(At) + 94. : Fx && Fx->Ground != 0.f ? Fx->Ground + 92. : At.Z)), FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics); FarRot = FRotator(0, Yaw, 0); if (!Far()) { GetCharacterMovement()->StopMovementImmediately(); bCam = false; if (Controller) Controller->SetControlRotation(FRotator(0, Yaw, 0)); }
+	Unhand(); FirmAt = FVector::ZeroVector; Home = At; HomeYaw = Yaw; Snaps.Reset(); Deeds.Reset(); DeafTill = FPlatformTime::Seconds() + .7; SetActorLocationAndRotation(FVector(At.X, At.Y, (FBarrow::bOn ? FBarrow::Ground(At) + 94. : Fx && Fx->Ground != 0.f ? Fx->Ground + 92. : At.Z)), FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics); FarRot = FRotator(0, Yaw, 0); if (!Far()) { GetCharacterMovement()->StopMovementImmediately(); bCam = false; if (Controller) Controller->SetControlRotation(FRotator(0, Yaw, 0)); }
 }
 void AHeroCharacter::MultiRise_Implementation(FVector_NetQuantize At, float Yaw) { PlaceAt(At, Yaw); Rise(); }
 void AHeroCharacter::ClientPlace_Implementation(FVector_NetQuantize At, float Yaw) { PlaceAt(At, Yaw); }

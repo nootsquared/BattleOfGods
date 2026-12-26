@@ -81,11 +81,16 @@ def head(k,which,h,at):
     o=bpy.context.view_layer.objects.active; o.data.transform(o.matrix_world); o.matrix_world=Matrix(); v=np.empty(len(o.data.vertices)*3); o.data.vertices.foreach_get("co",v); v=v.reshape(-1,3); c=(v.min(0)+v.max(0))/2; far=np.hypot(v[:,1]-c[1],v[:,2]-c[2])>3.75
     e=np.array([tuple(q.vertices) for q in o.data.edges]); l=islands(e,len(v)); bad=np.zeros(l.max()+1,bool); bad[np.unique(l[far])]=True; kill=bad[l]; kill=far if (~kill).sum()<3000 else kill
     bm=bmesh.new(); bm.from_mesh(o.data); bm.verts.ensure_lookup_table(); bmesh.ops.delete(bm,geom=[bm.verts[i] for i in np.where(kill)[0]],context='VERTS'); bm.to_mesh(o.data); bm.free(); v=v[~kill]; s=h/np.ptp(v[:,2]); c=((v[:,0].min()+v[:,0].max())/2,(v[:,1].min()+v[:,1].max())/2,v[:,2].min()); return o,c,s
+def bust(k,which,at,m):
+    """a whole head and shoulders, closed all round (busts.py), standing at a point and looking along +y"""
+    z=np.load(rf"C:\BattleOfGods\Art\under\npz\bust_{which}.npz"); h=0.
+    if which!="Athena": k.lathe(DK,[(0,0),(.27,0),(.275,.03),(.27,.055),(.20,.085),(.135,.16),(.145,.22),(.23,.275),(.235,.30),(0,.30)],at); h=.285
+    o=mesh_obj("bs",[tuple(p) for p in z["V"]],[tuple(int(i) for i in t) for t in z["T"]]); o.data.transform(Matrix.Translation(Vector(at)+Vector((0,0,h)))); k.add(o,m,50)
+WHO=("Zeus",GO),("Athena",MA),("Apollo",GO)
 def p_Bust():
-    for i,(f,mm) in enumerate((("Hercules",GO),("Parthenos",MA),("Ammon",GO)),1):
+    for i,(f,mm) in enumerate(WHO,1):
         k=K(f"SM_U_Bust{i}",10+i); w,h=1.9,3.9; void(k,w,h,m=DK); frame_arch(k,w,h,MA,.30,.30)
-        k.box(DK,-.62,.62,.0,.80,0,.24); k.box(MA,-.50,.50,.0,.70,.24,1.55); k.box(MA,-.60,.60,.0,.78,1.55,1.74); k.box(GO,-.505,.505,.0,.705,.42,.47); k.box(GO,-.505,.505,.0,.705,1.36,1.41); k.lathe(DK,[(0,0),(.30,0),(.24,.07),(.17,.16),(.20,.24),(0,.24)],(0,.42,1.74))
-        o,c,s=head(k,f,1.12,None); k.nof=1; o.data.transform(Matrix.Translation((0,.42,1.96))@Matrix.Rotation(math.pi/2*float(HR),4,'Z')@Matrix.Scale(s,4)@Matrix.Translation(-Vector(c))); k.add(o,mm,40); k.out()
+        k.box(DK,-.62,.62,.0,.80,0,.24); k.box(MA,-.50,.50,.0,.70,.24,1.55); k.box(MA,-.60,.60,.0,.78,1.55,1.74); k.box(GO,-.505,.505,.0,.705,.42,.47); k.box(GO,-.505,.505,.0,.705,1.36,1.41); k.nof=1; bust(k,f,(0,.42,1.735),mm); k.out()
 def p_Door():
     k=K("SM_U_Door",7); w,h=3.3,4.35; void(k,w,h,flat=True)
     for s in (-1,1):
@@ -96,9 +101,8 @@ def p_Door():
         for z in (.12,1.50,2.70,h-.09): [k.lathe(GO,[(0,.055),(.04,.045),(.055,0)],(x0+(x1-x0)*(i+.5)/5,.16,z),-math.pi/2,n=10) for i in range(5)]
     k.box(MA,-w/2-.50,w/2+.50,-.42,.44,h+.02,h+.40); k.box(MA,-w/2-.62,w/2+.62,-.42,.56,h+.40,h+.54); k.b(MA).hexa([(-w/2-.62,-.42,h+.54),(w/2+.62,-.42,h+.54),(w/2+.62,.50,h+.54),(-w/2-.62,.50,h+.54),(-.05,-.42,h+1.18),(.05,-.42,h+1.18),(.05,.50,h+1.18),(-.05,.50,h+1.18)]); shield(k,0,.42,h+.80,.20,GO); k.out()
 def p_Herm():      # a great one on a tall square stone, standing free
-    for i,(f,mm) in enumerate((("Hercules",MA),("Parthenos",GO),("Ammon",MA)),1):
-        k=K(f"SM_U_Herm{i}",20+i); k.box(DK,-.46,.46,-.46,.46,0,.22); k.box(MA,-.36,.36,-.36,.36,.22,1.62); k.box(MA,-.44,.44,-.44,.44,1.62,1.78); [k.box(GO,-.365,.365,-.365,.365,z,z+.045) for z in (.36,1.44)]; k.lathe(DK,[(0,0),(.26,0),(.21,.06),(.15,.14),(.18,.22),(0,.22)],(0,.02,1.78))
-        o,c,s=head(k,f,1.05,None); o.data.transform(Matrix.Translation((0,0,1.98))@Matrix.Rotation(math.pi/2*float(HR),4,'Z')@Matrix.Scale(s,4)@Matrix.Translation(-Vector(c))); y0=float(np.percentile([v.co.y for v in o.data.vertices],1.5)); o.data.transform(Matrix.Translation((0,-y0-.015,0))); q=bpy.data.objects.new("two",o.data.copy()); bpy.context.scene.collection.objects.link(q); q.data.transform(Matrix.Rotation(math.pi,4,'Z')); k.add(q,mm,40); k.add(o,mm,40); k.out()
+    for i,(f,mm) in enumerate((("Zeus",MA),("Athena",GO),("Apollo",MA)),1):
+        k=K(f"SM_U_Herm{i}",20+i); k.box(DK,-.50,.50,-.50,.50,0,.22); k.box(MA,-.40,.40,-.40,.40,.22,1.52); k.box(MA,-.48,.48,-.48,.48,1.52,1.68); [k.box(GO,-.405,.405,-.405,.405,z,z+.045) for z in (.36,1.34)]; bust(k,f,(0,0,1.675),mm); k.out()
 def p_Torch():
     k=K("SM_U_Torch",24); k.box(IR,-.13,.13,-.06,.05,-.62,.22); k.rod(IR,(0,.03,-.42),(0,.46,-.12),.035); k.rod(IR,(0,.03,.02),(0,.46,-.02),.03); [k.lathe(BZ,[(0,.05),(.045,.04),(.055,0)],(0,.05,z),-math.pi/2,n=10) for z in (-.52,.12)]; k.lathe(BZ,[(0,-.24),(.05,-.22),(.07,-.14),(.16,-.06),(.25,.10),(.29,.13),(.29,.19),(.24,.18),(.16,.05),(0,.02)],(0,.50,0),n=28); [k.rod(IR,(.265*math.cos(a),.50+.265*math.sin(a),.12),(.20*math.cos(a+.4),.50+.20*math.sin(a+.4),.44),.018,.012,6) for a in np.linspace(0,2*math.pi,7)[:-1]]; k.out()
 # ------------------------------------------------ the victors' street
@@ -167,12 +171,19 @@ def p_Trident():
     n=49; P=[]; 
     for r in np.linspace(.06,1,12): P.append([(1.05*r*math.sin(t)*(1+.05*abs(math.cos(t*11))*r),.20+.26*math.sin(math.pi*(1-r*.55))*(1)-.05*abs(math.sin(t*11))*r,2.35+1.10*r*math.cos(t)*(1+.05*abs(math.cos(t*11))*r)) for t in np.linspace(-2.0,2.0,n)])
     o=grid("shell",np.array(P)); m=o.modifiers.new("s","SOLIDIFY"); m.thickness=.05; apply_mods(o); k.add(o,GO,26); k.box(GO,-.42,.42,.16,.36,2.12,2.34); k.out()
+MOUTH=(.37,2.41)
 def p_Spout():
     k=K("SM_U_Spout",16); k.box(MA,-1.7,1.7,0,1.25,0,.18); k.box(MA,-1.6,1.6,0,1.15,.18,.26)
     for q in ((-1.6,1.6,.95,1.15,.26,.92),(-1.6,-1.40,0,.96,.26,.92),(1.40,1.6,0,.96,.26,.92)): k.box(DK,*q)
     k.box(MA,-1.7,1.7,.90,1.22,.92,1.04); [k.box(MA,a,b,0,.92,.92,1.04) for a,b in ((-1.7,-1.35),(1.35,1.7))]; o=mesh_obj("wa",[(-1.4,0,.80),(1.4,0,.80),(1.4,.96,.80),(-1.4,.96,.80)],[(0,1,2,3)]); k.add(o,"UPool")
     k.box(MA,-1.15,1.15,-.42,.16,1.04,3.5); k.box(MA,-1.32,1.32,-.42,.30,3.5,3.72); o,c,s=head(k,"Ammon",1.25,None); o.data.transform(Matrix.Translation((0,.18,1.95))@Matrix.Rotation(math.pi/2*float(HR),4,'Z')@Matrix.Scale(s,4)@Matrix.Translation(-Vector(c))); k.add(o,GO,40)
-    P=np.array([[(.10*u*(1+t*.7),.62+.18*math.sqrt(t)*1.2+.03*(1-u*u),2.28-1.5*t) for u in np.linspace(-1,1,7)] for t in np.linspace(0,1,12)]); k.add(grid("wf",P),"UPool"); k.out()
+    from mathutils.bvhtree import BVHTree
+    B_=BVHTree.FromPolygons([v.co.copy() for v in o.data.vertices],[tuple(p.vertices) for p in o.data.polygons]); pf=[]
+    for z in np.arange(2.0,3.2,.04): h_=B_.ray_cast(Vector((0,3,z)),Vector((0,-1,0))); pf.append((round(float(z),2),round(h_[0].y,3) if h_[0] else 0))
+    print("OUT face",pf); y0,z0=MOUTH; P=[]
+    for t in np.linspace(0,1,16):
+        y=y0-.12+.12*min(1,t*9)+.20*math.sqrt(t); z=z0-(z0-.77)*t**1.25; rx,ry=.085+.045*t,.070+.035*t; P.append([(rx*math.cos(a),y+ry*math.sin(a),z+.02*math.cos(a*3+t*9)*t) for a in np.linspace(0,2*math.pi,14,endpoint=False)])
+    k.add(grid("wf",np.array(P),close_u=True),"UPool"); k.lathe("UPool",[(.36,.80),(.31,.825),(.25,.815),(.17,.85),(.09,.83),(0,.83)],(0,y0+.20,0)); k.out()
 def p_Trophy():
     k=K("SM_U_Trophy",17); k.box(DK,-.7,.7,0,1.1,0,.35); k.box(MA,-.55,.55,.08,.95,.35,.75); k.rod(W,(0,.5,.7),(0,.5,3.6),.09,.07); k.rod(W,(-1.05,.5,2.65),(1.05,.5,2.65),.06)
     # the armour of someone who lost: breastplate, helmet, shields, spears

@@ -110,23 +110,45 @@ for nme,pts,h in list(B.AREAS)+list(B.CUTS)+[("open",p,s) for p,s in B.OPEN]:
     for i in range(k):
         a,b=p[i],p[(i+1)%k]; l=np.hypot(*(b-a)); 
         if l<.2: continue
-        d=(b-a)/l; nn=np.array([d[1],-d[0]]); m=max(1,int(round(l/.25))); t=(np.arange(m)+.5)/m*l; c=a+d*t[:,None]; zi=samp(np.where(W,Hs,99),*(c-nn*.3).T,0); zo=samp(np.where(W,Hs,99),*(c+nn*.3).T,0); ok=(zi<50)&(zo<50)&(abs(zi-zo)>.5); run=None
+        d=(b-a)/l; nn=np.array([d[1],-d[0]]); m=max(1,int(round(l/.25))); t=(np.arange(m)+.5)/m*l; c=a+d*t[:,None]; zi=samp(np.where(W,Hs,99),*(c-nn*.3).T,0); zo=samp(np.where(W,Hs,99),*(c+nn*.3).T,0); ok=(zi<50)&(zo<50)&(abs(zi-zo)>.10); run=None
         for f0,f1,*_ in segs:                       # only what already stands on this very line is left out
             fl=np.hypot(*(f1-f0)); fd=(f1-f0)/fl; al=(c-f0)@fd; ds=abs((c-f0)@np.array([-fd[1],fd[0]])); ok&=~((al>0)&(al<fl)&(ds<.07)&(abs(fd@d)>.97))
+        j=0
+        while j<m:                                  # only where it is a real drop somewhere along the run
+            if not ok[j]: j+=1; continue
+            e_=j
+            while e_<m and ok[e_]: e_+=1
+            if not (abs(zi-zo)[j:e_]>.5).any(): ok[j:e_]=False
+            j=e_
         for j in range(m+1):
             g=j<m and ok[j]
             if g and run is None: run=j
             if (not g or (j and run is not None and g and np.sign(zi[j]-zo[j])!=np.sign(zi[run]-zo[run]))) and run is not None:
                 s0,s1=run*l/m,j*l/m; e0,e1=a+d*s0,a+d*s1; hi=np.maximum(zi[run:j],zo[run:j]); lo=np.minimum(zi[run:j],zo[run:j]); segs.append((e0,e1,nn if zi[run]>zo[run] else -nn,hi,lo)); run=j if g else None
+Wf=W.astype(float); Hf=np.where(W,Hs,0.)/1.
+def into(e,d,nn):      # a ledge does not stop short of the wall it comes to: it goes on for as long as there is still a drop, or stone on either hand, and then into the stone
+    side=0.
+    for q in np.arange(0,1.25,.05):
+        c=e+d*q; w0,wa,wb=(samp(Wf,*(c+nn*o),0)<.5 for o in(0,.14,-.14))
+        if w0 and (wa or wb): return q+.4
+        if wa or wb or w0: side+=.05
+        elif abs(samp(Hf,*(c+nn*.14),0)-samp(Hf,*(c-nn*.14),0))<.10: return max(.1,q)
+        if side>.7: return max(.1,q-.6)
+    return max(.1,q)
+PIER=((-16.3,18.45,-.2,4.95),(24.65,.25,-.2,4.95),(-37.75,8.3,2.3,4.95))      # where a ledge meets the round end of a wall, a pier takes the corner
+for px,py,pl,ph in PIER:
+    for k in range(4): n_=np.array([(1,0),(0,1),(-1,0),(0,-1)][k],float); t_=np.array([-n_[1],n_[0]]); c_=np.array([px,py])+n_*.42; segs.append((c_-t_*.42,c_+t_*.42,n_,np.full(3,ph),np.full(3,pl)))
 for e0,e1,nn,hi,lo in segs:
-    l=np.hypot(*(e1-e0)); d=(e1-e0)/l; m=len(hi); s=np.linspace(0,l,m+1); zt=np.r_[hi[0],(hi[1:]+hi[:-1])/2,hi[-1]]; zb=np.r_[lo[0],(lo[1:]+lo[:-1])/2,lo[-1]]; b_=e0+d*s[:,None]; b_[0]-=d*.1; b_[-1]+=d*.1; pr=[(-.5,'t',.035,0),(.10,'t',.035,1),(.13,'t',.0,1),(.13,'t',-.24,1),(.05,'t',-.30,0),(.0,'t',-.36,0),(0,'b',.7,0),(0,'b',-.4,0)]; V=[]
+    l=np.hypot(*(e1-e0)); d=(e1-e0)/l; m=len(hi); s=np.linspace(0,l,m+1); zt=np.r_[hi[0],(hi[1:]+hi[:-1])/2,hi[-1]]; zb=np.r_[lo[0],(lo[1:]+lo[:-1])/2,lo[-1]]; b_=e0+d*s[:,None]; b_[0]-=d*(into(e0,-d,nn) if m>3 or hi[0]<4.9 else .1); b_[-1]+=d*(into(e1,d,nn) if m>3 or hi[0]<4.9 else .1); pr=[(-.5,'t',.035,0),(.10,'t',.035,1),(.13,'t',.0,1),(.13,'t',-.24,1),(.05,'t',-.30,0),(.0,'t',-.36,0),(0,'b',.7,0),(0,'b',-.4,0)]; V=[]
     for dd,w,v,_ in pr: z_=zt+v if w=='t' else np.minimum(zb+v,zt-.37); V.append(np.c_[b_+nn*dd,z_])
     V=np.concatenate(V); r=len(pr); M=m+1; a=(np.arange(r-1)[:,None]*M+np.arange(m)[None]).ravel(); f=np.stack([a,a+1,a+M+1,a+M],1); v3=np.cross(V[f[:,1]]-V[f[:,0]],V[f[:,3]]-V[f[:,0]]); 
     if v3[:,2].sum()<0: f=f[:,::-1]
-    LV.append(V); LF.append(f+o); LU.append(np.c_[np.tile(s,r),V[:,2]]); LC.append(np.concatenate([np.tile([[1. if w=='t' and v>-.3 else .62 if w=='t' else .9 if v>0 else .42,e*.8,.5 if w=='t' else .15,0]],(M,1)) for _,w,v,e in pr])); o+=len(V)
+    cp=np.array([[c_+m_ for c_ in q_] for m_,at_ in ((0,e0),(m,e1)) if sum(min(np.hypot(*(at_-g[0])),np.hypot(*(at_-g[1])))<.3 for g in segs)<2 for q_ in ((0,M,2*M,3*M),(0,3*M,4*M,5*M),(0,5*M,6*M,7*M))]); f=np.concatenate([f,cp,cp[:,::-1]]) if len(cp) else f
+    LV.append(V); LF.append(f+o); LU.append(np.c_[np.tile(s,r),V[:,2]]); LC.append(np.concatenate([np.tile([[1. if w=='t' and v>-.3 else .62 if w=='t' else .9 if v>0 else .42,e*.8,.3,0]],(M,1)) for _,w,v,e in pr])); o+=len(V)
 save("SM_U_Ledge",np.concatenate(LV),np.concatenate(LF),"ULedge",uv=np.concatenate(LU),col=np.concatenate(LC)); print("ledges",len(segs),round(sum(np.hypot(*(s[1]-s[0])) for s in segs)),"m")
 # ---- hull, the body people meet
 hk=edt(~W)*C<.8; f=quads(hk); HV.append(np.stack([X.ravel(),Y.ravel(),gn],1)); HF.append(np.concatenate([f[:,[0,1,2]],f[:,[0,2,3]]])[~np.isin(np.concatenate([f,f])[:,0],np.where(lift.ravel()&W.ravel())[0])]+ho); ho+=n*n
+for px,py,pl,ph in PIER: q=.55; pt=np.array([(px-q,py-q),(px+q,py-q),(px+q,py+q),(px-q,py+q)]); HV.append(np.concatenate([np.c_[pt,np.full(4,pl-.6)],np.c_[pt,np.full(4,ph)]])); a=np.arange(4); b=(a+1)%4; HF.append(np.concatenate([np.stack([a,b,b+4],1),np.stack([a,b+4,a+4],1),np.array([[4,5,6],[4,6,7]])])+ho); ho+=8
 for k,pt in B.COVER:
     if k in"WD": continue
     pt=np.array(pt,float)

@@ -80,6 +80,7 @@ float FBarrow::Ground(const FVector& P, float Flat)
 	for (int32 k = 0; k < 4; k++) { const float q = V((j + (k >> 1))*G.n + i + (k & 1)), a = (k & 1 ? fx : 1 - fx)*(k >> 1 ? fy : 1 - fy); if (FMath::Abs(q - h) < 30.f) { s += q*a; w += a; } } return Z0 + (w > .01f ? s/w : h);
 }
 bool FBarrow::Walk(const FVector& P) { const int32 c = G.At(P); if (c < 0 || G.Fl[c] == None) return false; const uint8 k = G.Cov[c]; return k == 0 || ((k == 4 || k == 5) && !(Shut & (1 << ThingAt(c%G.n, c/G.n, k)))); }
+bool FBarrow::Solid(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && G.Fl[c] == None; }
 bool FBarrow::Pit(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && (G.Flag[c] & 1); }
 bool FBarrow::Water(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && G.Fl[c] != None && G.Fl[c] < -142 && P.Z < Z0 + 20.f; }
 float FBarrow::Roof(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && G.Roof[c] < 9000 && P.Z < Z0 + G.Roof[c] ? Z0 + G.Roof[c] : 1e6f; }
@@ -174,7 +175,7 @@ void AHeroMap::Build()
 	static const TCHAR* Tn[4] = { TEXT("SM_U_CrackA"), TEXT("SM_U_CrackB"), TEXT("SM_U_GateX"), TEXT("SM_U_GateG") }; for (int32 i = 0; i < 4; i++) { Things.Add(One(Tn[i], FBarrow::Mid(i), i == 1 ? 0.f : 90.f)); UBoxComponent* Bx = NewObject<UBoxComponent>(this); const FBox2D F = FBarrow::Foot(i); Bx->SetupAttachment(RootComponent); Bx->SetWorldLocation(FBarrow::Mid(i) + FVector(0, 0, 300)); Bx->SetBoxExtent(FVector(F.GetExtent().X, F.GetExtent().Y, 360)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); Blocks.Add(Bx); }
 	// the two lifts, one up while the other is down, and the Pillar on the middle of everything
 	for (int32 i = 0; i < 2; i++) { UStaticMeshComponent* C = One(TEXT("SM_U_Lift"), FBarrow::LiftAt(i), 90.f); if (C) { C->SetCollisionProfileName(TEXT("BlockAll")); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); } Lifts.Add(C); UBoxComponent* Bx = NewObject<UBoxComponent>(this); Bx->SetMobility(EComponentMobility::Movable); Bx->SetupAttachment(RootComponent); Bx->SetBoxExtent(FVector(350, 350, 265)); Bx->SetWorldLocation(FBarrow::LiftAt(i) - FVector(0, 0, 265)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); LiftBox.Add(Bx); }
-	Column = One(TEXT("SM_Column"), FBarrow::W(0, 0, -.1), 0.f); if (Column) Column->SetWorldScale3D(FVector(3.75, 3.75, 2.33))        /* as long as fits between the arch and the far wall when it lies down */; for (int32 k = 0; k < 2; k++) { UBoxComponent* Bx = NewObject<UBoxComponent>(this); Bx->SetupAttachment(RootComponent); Bx->SetBoxExtent(k ? FVector(1070, 240, 330) : FVector(225, 225, 1060)); Bx->SetWorldLocation(FBarrow::W(0, 0, k ? 0 : 10)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); if (k) Bx->SetCollisionEnabled(ECollisionEnabled::NoCollision); PostBox.Add(Bx); }
+	Column = One(TEXT("SM_Column"), FBarrow::W(0, 0, -.1), 0.f); if (Column) Column->SetWorldScale3D(FVector(3.75, 3.75, 2.33))        /* as long as fits between the arch and the far wall when it lies down */; for (int32 k = 0; k < 3; k++) { UBoxComponent* Bx = NewObject<UBoxComponent>(this); Bx->SetupAttachment(RootComponent); Bx->SetBoxExtent(k == 2 ? FVector(306, 306, 50) : k ? FVector(1070, 240, 330) : FVector(225, 225, 1060)); Bx->SetWorldLocation(FBarrow::W(0, 0, k ? 0 : 10)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); if (k == 1) Bx->SetCollisionEnabled(ECollisionEnabled::NoCollision); PostBox.Add(Bx); }
 	Life();
 	UE_LOG(LogTemp, Display, TEXT("HERO map: built %d kinds, %d pieces, %d missing, in %.2f s"), Kinds, Pieces, Lost, FPlatformTime::Seconds() - T0);
 }
@@ -192,6 +193,7 @@ FVector FBarrow::LiftAt(int32 i) { return i ? W(20.5, -5.5) : W(-19, 5.5); }
 /** how high each of the two stands, 0 down to 1 up; the plan follows, so every spell and every foot knows */
 void AHeroMap::Raise(float West, float East)
 {
+	static const float Kt = [] { float q = -1.f; FParse::Value(FCommandLine::Get(), TEXT("LiftK="), q); return q; }(); if (Kt >= 0.f) West = East = Kt;
 	const float K_[2] = { West, East }; for (int32 i = 0; i < 2; i++) { if (LiftK[i] == K_[i]) continue; LiftK[i] = K_[i]; const float z = 450.f*K_[i]; for (int32 c : LiftCells[i]) G.Fl[c] = int16(z); const FVector P = FBarrow::LiftAt(i) + FVector(0, 0, z); if (Lifts.IsValidIndex(i) && Lifts[i]) Lifts[i]->SetWorldLocation(P); if (LiftBox.IsValidIndex(i) && LiftBox[i]) LiftBox[i]->SetWorldLocation(P - FVector(0, 0, 265)); }
 }
 /** 0 it stands, 1 it lies to the north, 2 to the south. Since: how long ago it was struck down */
@@ -199,7 +201,7 @@ void AHeroMap::Fell(uint8 Way, float Since)
 {
 	if (Way != PostWay)
 	{
-		PostWay = Way; bLanded = false; for (auto& c : PostWas) G.Cov[c.Key] = c.Value; PostWas.Reset(); for (int32 k = 0; k < PostBox.Num(); k++) if (PostBox[k]) PostBox[k]->SetCollisionEnabled(!k ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); if (PostBox.IsValidIndex(0) && PostBox[0]) { PostBox[0]->SetBoxExtent(FVector(225, 225, 1060)); PostBox[0]->SetWorldLocation(FBarrow::W(0, 0, 10)); }
+		PostWay = Way; bLanded = false; for (auto& c : PostWas) G.Cov[c.Key] = c.Value; PostWas.Reset(); for (int32 k = 0; k < PostBox.Num(); k++) if (PostBox[k]) PostBox[k]->SetCollisionEnabled(k != 1 ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); if (PostBox.IsValidIndex(0) && PostBox[0]) { PostBox[0]->SetBoxExtent(FVector(225, 225, 1060)); PostBox[0]->SetWorldLocation(FBarrow::W(0, 0, 10)); }
 		if (!Way) { if (Column) { Column->SetWorldLocationAndRotation(FBarrow::W(0, 0, -.1), FRotator::ZeroRotator); } Weave(); }
 		else if (Since < 3.f) { const FVector P = FBarrow::W(0, 0, 1.2); if (AHeroFx* Fx = AHeroFx::Get(GetWorld())) { Fx->Dust(P, 330, 26, 700, 170, PalStone, 1.5f, 120); Fx->Sparks(P, FVector::UpVector, 22, 900, 300, PalGold, 1.4f, .7f); Fx->Shake(P, .35f, 5200); } Play(TEXT("PillarCrack"), P, 1.f, 1.f, 160.f); }
 	}

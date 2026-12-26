@@ -13,7 +13,7 @@ def go(names,nanite):
         m=unreal.load_asset(f"{U}/Meshes/{n}")
         if not m: print("MISSING",n); continue
         for i,q in enumerate(m.static_materials):
-            k=str(q.material_slot_name); a=MA.get(k); a=unreal.load_asset(a) if a and EAL.does_asset_exist(a) else None
+            k=str(q.material_slot_name); a=MA.get(k); a=M+'MI_ULift' if n=='SM_U_Lift' and k=='UBlock' else a; a=unreal.load_asset(a) if a and EAL.does_asset_exist(a) else None
             m.set_material(i,a) if a else print("NO MATERIAL",k,n)
         if n in("SM_U_Hull","SM_U_Arches","SM_U_Ribs","SM_U_Spill"):
             b=m.get_editor_property("body_setup"); b.set_editor_property("collision_trace_flag",unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE); b.set_editor_property("double_sided_geometry",True)

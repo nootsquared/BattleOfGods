@@ -13,7 +13,7 @@ struct BATTLEOFGODS_API FBarrow
 	static constexpr float Z0 = -880.f; static bool bOn;                  // on while people fight in it
 	static bool Load(); static FVector W(double E, double N, double Z = 0) { return FVector(N*100., E*100., Z*100. + Z0); }
 	/** the ground under a point; Flat when we are in the open arena */
-	static float Ground(const FVector& P, float Flat = 0.f); static bool Walk(const FVector& P); static bool Pit(const FVector& P); static bool Water(const FVector& P); static float Roof(const FVector& P);
+	static float Ground(const FVector& P, float Flat = 0.f); static bool Walk(const FVector& P); /** wall of the map, as high as Ground says there */ static bool Solid(const FVector& P); static bool Pit(const FVector& P); static bool Water(const FVector& P); static float Roof(const FVector& P);
 	static int32 Zone(const FVector& P); static const FString& Name(int32 Zone); static int32 Find(const TCHAR* Name);
 	/** does something stop a blow, or with bSight a look, on the way from A to B. What: -1 stone and earth, otherwise which of the things that break */
 	static bool Ray(const FVector& A, const FVector& B, float* T = nullptr, FVector* N = nullptr, int32* What = nullptr, bool bSight = false);

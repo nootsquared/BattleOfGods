@@ -3,6 +3,7 @@
 #include "HeroRules.h"
 #include "HeroMap.h"
 #include "HeroFx.h"
+#include "HeroCape.h"
 #include "HeroCast.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/AudioComponent.h"
@@ -97,6 +98,25 @@ void AHeroCharacter::TossFx()
 {
 	if (Far()) { TossT = 0.f; TossL = .8f; } const FVector P = GetActorLocation(); Skin(PalGold, 1.25f, .5f); if (!Fx) return; TossTr = Fx->Trail(PalGold, 1.15f, .5f, 11, P, FVector::UpVector); Fx->Bloom(PalGold, P, 300, .45f, 16, 14, .6f, .9f); Fx->Sparks(P, FVector::UpVector, 34, 900, 420, PalGold, 1.6f, .8f); Fx->Dust(P - FVector(0, 0, 85), 90, 9, 460, 120, PalSand, 1.1f, 120); if (AHeroMap* M = AHeroMap::Get(GetWorld())) M->Play(TEXT("ZoneToss"), P, 1.f, FMath::FRandRange(.95f, 1.05f), 70.f); if (Here()) { Rush = 1.f; KickV -= 60.f; }
 }
+void AHeroCharacter::Unhand()
+{
+	if (Fx && TossTr >= 0) Fx->End(TossTr); TossTr = -1; PinT = StallT = 0.f; if (UHeroMove* M = Cast<UHeroMove>(GetCharacterMovement())) { M->Carry = M->CarryWas = FVector::ZeroVector; if (TossT >= 0.f && !Far()) M->SetMovementMode(MOVE_Walking); } TossT = -1.f;
+}
+void AHeroCharacter::Shroud(bool b)
+{
+	if (b == bShroud) return; bShroud = b; ForEachComponent<UPrimitiveComponent>(false, [b](UPrimitiveComponent* C) { C->SetHiddenInGame(b); }); if (Cape) Cape->SetActorHiddenInGame(b);
+	GetMesh()->SetCastHiddenShadow(!b);      // nor the shadow, which gives him away just as well
+}
+// a crowd can press a man a hand deep into a wall, and from there a dash takes him on into it. The moment he is in the stone, or under the floor, he is back where he last stood
+void AHeroCharacter::Firm()
+{
+	if (!FBarrow::bOn || Far() || TossT >= 0.f || bAway || bWait || bPosed) { FirmAt = FVector::ZeroVector; return; }
+	const FVector P = GetActorLocation(); auto Stone = [](const FVector& q) { return FBarrow::Solid(q) && q.Z < FBarrow::Ground(q) + 40.; }; bool bIn = Stone(P); for (int32 k = 0; k < 4 && bIn; k++) bIn = Stone(P + FRotator(0, k*90.f, 0).Vector()*14.);
+	const bool bUnder = P.Z < FBarrow::Z0 - 900.f && !FBarrow::Pit(P);
+	if (!bIn && !bUnder) { if (!FBarrow::Solid(P) && !FBarrow::Pit(P) && FMath::Abs(P.Z - FBarrow::Ground(P) - 92.) < 45. && !FBarrow::Solid(P + (P - FirmAt).GetSafeNormal2D()*30.)) FirmAt = P; return; }
+	if (FirmAt.IsZero()) return; UE_LOG(LogTemp, Display, TEXT("HERO firm: %s out of the %s at %.1f %.1f, back %.0f cm"), *GetName(), bIn ? TEXT("stone") : TEXT("deep"), P.Y/100, P.X/100, FVector::Dist2D(P, FirmAt));
+	SetActorLocation(FirmAt, false, nullptr, ETeleportType::TeleportPhysics); GetCharacterMovement()->Velocity = FVector::ZeroVector;
+}
 void AHeroCharacter::Zoned(float Dt)
 {
 	UHeroMove* M = Cast<UHeroMove>(GetCharacterMovement()); if (!M) return; M->Carry = FVector::ZeroVector;
@@ -106,28 +126,40 @@ void AHeroCharacter::Zoned(float Dt)
 		if (!Far()) { const float u = FMath::Clamp(TossT/TossL, 0.f, 1.f), e = FMath::SmoothStep(0.f, 1.f, u)*.45f + u*.55f, q = FMath::Abs(2.f*u - 1.f); FVector P = FMath::Lerp(TossA, TossB, double(e)); P.Z += TossH*(1.f - q*q*q); M->SetMovementMode(MOVE_Flying); M->Velocity = (P - GetActorLocation())/FMath::Max(Dt, .001f); if (M->Velocity.Size() > 3200) M->Velocity = M->Velocity.GetSafeNormal()*3200; const FVector Vk = M->Velocity; SetActorLocation(P, false, nullptr, ETeleportType::TeleportPhysics); M->Velocity = FVector::ZeroVector; if (bEnd) { SetActorLocation(TossB, false, nullptr, ETeleportType::TeleportPhysics); M->SetMovementMode(MOVE_Walking); M->Velocity = FVector(Vk.X, Vk.Y, 0).GetClampedToMaxSize(420.); LandFx(700.f, TossB - FVector(0, 0, 92)); } }
 		if (bEnd) { if (Fx) { if (TossTr >= 0) Fx->End(TossTr); const FVector F = GetActorLocation() - FVector(0, 0, 88); Fx->Bloom(PalGold, F, 260, .4f, 14, 12, .15f, .7f); Fx->Dust(F, 80, 10, 480, 120, PalSand, 1.f, 70); } TossTr = -1; TossT = -1.f; PinT = 0.f; } return;
 	}
-	const AHeroState* S = AHeroState::Get(this); if (Far() || !S || S->OverAt == 0.f || bDown || bAway || bPosed || bWait || !FBarrow::bOn || S->Stage == SEnd) { PinT = 0.f; return; }
-	const float Rd = S->Ring(); const FVector P = GetActorLocation(); const float x = float(P.Size2D()) - (Rd - 85.f); if (x <= 0.f || S->Ago(S->OverAt) < AHeroState::PourSecs*.8f) { PinT = 0.f; return; }
+	const AHeroState* S = AHeroState::Get(this); if (Far() || !S || S->OverAt == 0.f || bDown || bAway || bPosed || bWait || !FBarrow::bOn || S->Stage != SFight) { PinT = StallT = 0.f; return; }
+	const float Rd = S->Ring(); const FVector P = GetActorLocation(); const float x = float(P.Size2D()) - (Rd - 85.f); if (x <= 0.f || S->Ago(S->OverAt) < AHeroState::PourSecs*.8f) { PinT = StallT = 0.f; PinP = P; return; }
 	// along the way he would walk, never into a wall
 	if ((PushT -= Dt) < 0.f) { PushT = .12f; FVector N; bool bGap = false; const FVector Mid_ = FBarrow::Near(P.GetSafeNormal2D()*520. + FVector(0, 0, FBarrow::Z0)); bPushOk = FBarrow::Way(P - FVector(0, 0, 90), Mid_, N, bGap) && !bGap; PushD = bPushOk ? (N - P).GetSafeNormal2D() : -P.GetSafeNormal2D(); if (bPushOk && (PushD|-P.GetSafeNormal2D()) < -.25) bPushOk = false; }
 	const float Sp = 150.f + FMath::Clamp(x, 0.f, 300.f)*1.9f; if (!IsDashing()) M->Carry = PushD*Sp; if (M->MovementMode == MOVE_Flying && Act < 0 && !IsDashing()) AddActorWorldOffset(PushD*Sp*Dt, true);
 	if (Fx && (PushS -= Dt) < 0.f) { PushS = .09f; const FVector O = P.GetSafeNormal2D(); FFxSwirl& s = Fx->Swirl(PalGold, P + O*60. - FVector(0, 0, 30), 85, 40, -60, 110, .34f, 2, .7f, 7.f, -O); s.Len = .5f; Fx->Sparks(P + O*50., -O, 3, 520, 160, PalGold, 1.f, .4f); }
-	// the wall has gone by him: stone, a pit or a spell is holding him
-	PinT = x > 200.f || (!bPushOk && x > 60.f) ? PinT + Dt : FMath::Max(0.f, PinT - Dt*2.f); if (PinT > .16f || x > 420.f)
+	// it is solid: a dash or a run at it ends there
+	if (x > 45.f) AddActorWorldOffset(-P.GetSafeNormal2D()*FMath::Min(double(x - 45.f), 1600.*Dt), true);
+	// stone, a pit or a spell is holding him: he goes over it while he is still inside, never through to the far side of the wall
+	{ const float In_ = float((PinP - P).Size2D())/FMath::Max(Dt, .001f); StallT = In_ < 70.f ? StallT + Dt : FMath::Max(0.f, StallT - Dt*2.f); PinP = P; }
+	PinT = x > 70.f || (x > 12.f && StallT > .12f) || (!bPushOk && x > 25.f) ? PinT + Dt : FMath::Max(0.f, PinT - Dt*2.f); if (PinT > .10f || x > 160.f)
 	{
 		FVector Best = FVector::ZeroVector; float Bd = 1e9f; const float A0 = float(FMath::Atan2(P.Y, P.X)); for (int k = 0; k < 90; k++) { const float r = FMath::Max(380.f, Rd - 260.f - (k%9)*110.f), a = A0 + ((k/9)%2 ? 1.f : -1.f)*((k/9 + 1)/2)*170.f/FMath::Max(r, 200.f); const FVector q(FMath::Cos(a)*r, FMath::Sin(a)*r, 0); if (!FBarrow::Walk(q) || FBarrow::Pit(q)) continue; FVector g = q; g.Z = FBarrow::Ground(q); if (FBarrow::Water(g)) continue; const float d = float(FVector::Dist(g, P)); if (d > Bd || d < 170.f) continue; FVector N; bool bG = false; float Lf = 0; if (r > 1500.f && !FBarrow::Way(g, FBarrow::Near(g.GetSafeNormal2D()*520. + FVector(0, 0, FBarrow::Z0)), N, bG, &Lf)) continue; Bd = d; Best = g; }
-		if (Bd < 1e8f) { PinT = 0.f; Toss(Best); UE_LOG(LogTemp, Display, TEXT("HERO zone: %s lifted %.0f cm, %.0f past the wall"), *Called(), Bd, x); }
+		if (Bd < 1e8f) { PinT = StallT = 0.f; Toss(Best); UE_LOG(LogTemp, Display, TEXT("HERO zone: %s lifted %.0f cm, %.0f past the wall"), *Called(), Bd, x); }
 	}
 }
 // ---------------------------------------------------------------- when it has been won
 /** a round: whoever is left of the winners lifts his spear. The match: they stand together in front of the stands, the totems circle over them, and the camera comes down to them */
+// what goes with it: gold is drawn in round his feet, runs up him like the dash does, and breaks at the point of the spear; then the foot of the spear comes down on the stone
+void AHeroCharacter::Triumph(AHeroCharacter* O, float Dt)
+{
+	if (!Fx || !O) return; const float w = O->WinT, w0 = w - Dt; auto At = [&](float s) { return w >= s && w0 < s; }; const FVector G = O->GetActorLocation() - FVector(0, 0, 88), U(0, 0, 1); const bool bMain = O->WinPose == 90;
+	if (At(.02f)) for (int i = 0; i < 4; i++) Fx->Swirl(i%2 ? PalLight : PalGold, G + U*10., 270 - 26*i, 58, 6 + 8*i, 70 + 16*i, .48f, 4, 1.1f, 10).Len = .5f;
+	if (At(.44f)) { for (int i = 0; i < 6; i++) Fx->Swirl(i%3 == 2 ? PalLight : PalGold, G, 86 + 5*i, 30 + 9*i, 6, 330 + 46*i, .72f + .06f*i, 5, 1.7f, 12).Len = .6f; O->Skin(PalGold, 1.1f, .55f); Fx->Dust(G, 60, bMain ? 22 : 9, 760, 110, PalSand, 1.3f, 60); Fx->Mark(GWave, PalSand, G, bMain ? 620 : 300, .6f); Fx->Mark(GSun, PalGold, G, bMain ? 420 : 220, 1.1f); if (bMain) Fx->Shake(G, .35f, 4000); if (O->Cape) O->Cape->Stream(O->GetActorForwardVector()); }
+	if (At(.68f)) { const FVector P = O->Spot(1); if (bMain) { Fx->Bloom(PalGold, P, 560, .7f, 22, 18, .5f, 1.f); Fx->Sparks(P, U, 80, 1300, 760, PalGold, 1.9f, 1.4f); Fx->Lamp(P, PalLight, 240, .7f, 2400); Fx->Shake(P, .55f, 4000); } else { Fx->Bloom(PalGold, P, 220, .45f, 12, 9, .4f, .7f); Fx->Sparks(P, U, 26, 800, 420, PalGold, 1.4f, 1.f); } }
+	const float Pl = bMain ? 3.37f : O->WinPose == 91 ? 1.62f : 1e6f; if (At(Pl)) { const FVector P = G + O->GetActorRightVector()*40. + O->GetActorForwardVector()*18.; Fx->Dust(P, 10, 9, 420, 60, PalSand, 1.f, 40); Fx->Sparks(P, U, bMain ? 26 : 10, 420, 200, PalGold, 1.1f, .5f); Fx->Mark(GWave, PalGold, P, bMain ? 360 : 180, .45f); if (bMain) Fx->Shake(P, .3f, 3000); }
+}
 void AHeroCharacter::Finale(float Dt)
 {
 	const AHeroState* S = AHeroState::Get(this); const bool bEnd = S && S->Stage == SEnd && !bPosed, bWon = S && S->Stage == SOver && S->Won < 2; if (!bEnd && FinT >= 0.f) { FinT = -1.f; bWatch = false; bCam = false; }
 	if (!S || !Magic) return; if (!bEnd) { for (AHeroCharacter* O : Magic->All) if (O) { const bool b = bWon && (O->Team ? 1 : 0) == S->Won && !O->bDown && !O->bAway && O->Act < 0 && !O->bGuard && O->GetVelocity().Size2D() < 90.f && (O != this || O->Clock - O->CastAt > .7f); if (!b) { O->WinPose = -1; O->WinT = 0.f; } else { if (O->WinPose < 0) O->WinPose = 90 + O->GetUniqueID()%2; O->WinT += Dt; } } return; }
 	FVector C; float Yw; AHeroState::Podium(C, Yw); if (!FBarrow::bOn) C.Z = Fx ? Fx->Ground : GetActorLocation().Z - 92.; const FVector F = FRotator(0, Yw, 0).Vector(), Sd(-F.Y, F.X, 0), U(0, 0, 1); const float Was = FMath::Max(FinT, 0.f); FinT = Was + Dt; const float t = FinT; auto E = [](float a, float b, float x) { x = FMath::Clamp((x - a)/(b - a), 0.f, 1.f); return x*x*x*(x*(x*6.f - 15.f) + 10.f); };
 	for (AHeroCharacter* O : Magic->All) if (O) O->Rim(2);    // no coloured lines round the winners
-	int32 n = 0; for (AHeroCharacter* O : Magic->All) if (O && !O->bAway && FVector::Dist2D(O->Home, C) < 1000.) { const float st = 1.62f + .13f*n; if (t > st) { if (O->WinPose < 0) { O->WinPose = 90; O->WinT = 0.f; const float x = float((O->Home - C)|Sd); if (FMath::Abs(x) > 40.f) O->WinPose = FMath::Abs(x) > 300.f ? 92 : x > 0 ? 91 : 92; } O->WinT += Dt; const float g = O->WinPose == 90 ? .44f : .60f; if (Fx && O->WinT >= g && O->WinT - Dt < g) { const FVector P = O->WinPose == 90 ? O->Spot(1) + FVector(0, 0, 60) : O->WinPose == 92 ? O->Spot(4) : O->GetActorLocation() + FVector(0, 0, 40); if (O->WinPose == 90) { Fx->Bloom(PalGold, P, 520, .7f, 22, 18, .5f, 1.f); Fx->Sparks(P, U, 90, 1200, 900, PalGold, 1.9f, 1.4f); Fx->Lamp(P, PalLight, 220, .6f, 2200); Fx->Shake(P, .5f, 4000); for (int i = 0; i < 3; i++) Fx->Swirl(i%2 ? PalLight : PalGold, O->GetActorLocation() - FVector(0, 0, 70), 90, 34 + 14*i, 20, 420 + 160*i, 1.1f + .15f*i, 5, 1.5f, 9).Len = .55f; O->Skin(PalGold, 1.2f, .5f); } else Fx->Sparks(P, U, 24, 620, 420, PalGold, 1.4f, .9f); } } n++; }
+	int32 n = 0; for (AHeroCharacter* O : Magic->All) if (O && !O->bAway && FVector::Dist2D(O->Home, C) < 1000.) { const float st = 1.62f + .13f*n; if (t > st) { if (O->WinPose < 0) { O->WinPose = 90; O->WinT = 0.f; const float x = float((O->Home - C)|Sd); if (FMath::Abs(x) > 40.f) O->WinPose = FMath::Abs(x) > 300.f ? 92 : x > 0 ? 91 : 92; } O->WinT += Dt; Triumph(O, Dt); } n++; }
 	// leaves of gold come down over them for as long as they stand there
 	if (Fx && t > 2.1f && FMath::FloorToInt(t/.09f) != FMath::FloorToInt(Was/.09f)) { FRandomStream& R = Fx->R; for (int i = 0; i < 2; i++) Fx->Sparks(C + Sd*R.FRandRange(-900.f, 900.f) - F*R.FRandRange(-260.f, 700.f) + U*R.FRandRange(620.f, 900.f), -U, 2, 120, 160, R.FRand() < .25f ? PalLight : PalGold, 1.5f, 3.2f); }
 	// the camera: far off while they come down, then in low under the raised spear, then slowly round them behind the list

@@ -9,9 +9,9 @@ float b(float2 p,int o){ float a=.5,s=0; for(int k=0;k<o;k++){ s+=a*n(p); p=mul(
 INK = NOISE+"""
 float2 uv = GetDefaultSceneTextureUV(Parameters, 14); float2 px = View.BufferSizeAndInvSize.zw; float z = CalcSceneDepth(uv); float3 sc = SC.rgb;
 // a firm coloured line round everybody one can see: blue for his own side, red for theirs
-{ float rw = 2.1*View.BufferSizeAndInvSize.y/1080; float me = CalcSceneCustomDepth(uv) < z*1.004+1 ? ST.r : 0; float best = 1e9, who = 0; float2 R8[8] = {float2(1,0),float2(-1,0),float2(0,1),float2(0,-1),float2(.707,.707),float2(-.707,-.707),float2(.707,-.707),float2(-.707,.707)};
-if (me < 2.5) for (int r=0;r<8;r++) { float2 u2 = uv+R8[r]*px*rw; float cz = CalcSceneCustomDepth(u2); if (cz < best && cz < z && cz < CalcSceneDepth(u2)*1.004+1) { float s2 = SceneTextureLookup(u2,25,false).r; if (s2 > 2.5) { best = cz; who = s2; } } }
-if (who > 3.5) return float3(1.55,.085,.060); if (who > 2.5) return float3(.10,.52,1.75); }
+{ float rw = 2.1*View.BufferSizeAndInvSize.y/1080; float me = CalcSceneCustomDepth(uv) < z*1.004+1 || ST.r > 4.5 ? ST.r : 0; float best = 1e9, who = 0; float2 R8[8] = {float2(1,0),float2(-1,0),float2(0,1),float2(0,-1),float2(.707,.707),float2(-.707,-.707),float2(.707,-.707),float2(-.707,.707)};
+if (me < 2.5) for (int r=0;r<8;r++) { float2 u2 = uv+R8[r]*px*rw; float cz = CalcSceneCustomDepth(u2); float s2 = SceneTextureLookup(u2,25,false).r; if (cz < best && ((cz < z && cz < CalcSceneDepth(u2)*1.004+1) || s2 > 4.5)) { if (s2 > 2.5) { best = cz; who = s2; } } }
+if (who > 4.5) who -= 2; if (who > 3.5) return float3(1.55,.085,.060); if (who > 2.5) return float3(.10,.52,1.75); }
  float3 Lb = normalize(SunDir); float3 rd = normalize(WP-CP); float dl = min(length(WP-CP), 46000); float bm = 0; for (int bi=0; bi<14; bi++) { float3 bp = CP+rd*dl*(bi+.5)/14; float2 bq = bp.xy+Lb.xy/Lb.z*max(15400-bp.z,0); float in1 = smoothstep(25200,20600,length(bq))*exp(-max(bp.z,0)/9000)*smoothstep(26000,20000,length(bp.xy)); bm += in1/14; }
 float bmu = saturate(dot(rd,Lb)); bm = 1-exp(-bm*dl/100/BeamD); float3 bc = lerp(float3(.62,.52,.42), float3(1.35,.92,.52), pow(bmu,2)); bm *= .04+.13*pow(bmu,2); if (z > 160000) return lerp(sc, bc, bm*.45);
 float3 base = max(BC.rgb, .004); float3 N = normalize(NN.rgb); float3 V = normalize(Cam); float3 wp = WP; float ao = AOT.r;

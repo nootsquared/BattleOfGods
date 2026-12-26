@@ -26,7 +26,7 @@ AREAS=[
 CUTS=[("Channel",[(-24.5,-20.5),(26,-20.5),(26,-12.5),(-24.5,-12.5)],-2),("Channel up W",box(-21.5,-20.5,-13,-12.5),("x",-20.5,-13.5,-.1,-2)),("Bridge",box(-4.5,-21,4.5,-12),0),("Pool steps E",box(8.5,-15.7,11.5,-12.5),("y",-15.7,-12.5,-2,0)),("Pool steps W",box(-10.5,-15.7,-7.5,-12.5),("y",-15.7,-12.5,-2,0))]
 POOL=[(c[0],min(p[0] for p in c[1]),max(p[0] for p in c[1]),-15.7,-12.5,*c[2]) for c in CUTS if c[0].startswith("Pool")]
 # the arched ways: middle, width, the way people walk through, foot, height of the piers
-GATES=[(-10.25,y,9.5,"y",0,3.6) for y in (-53.5,-38.,-22.5)]+[(13.25,y,9.5,"y",0,3.6) for y in (-53.5,-22.5)]+[(x,-37.25,8.5,"x",0,3.4) for x in (-52,-27.5,-17)]+[(x,-36,9,"x",0,3.5) for x in (22,40.7,54)]+[(0,25.2,12,"y",0,3.1),(7.7,30.75,8.6,"x",0,3.3),(13.2,43.6,9.6,"y",2,2.7),(-40.6,-6.25,10.5,"x",2.4,2.4),(-24.5,-6.25,10.5,"x",0,3.4),(-20.5,37,8,"y",2,2.6)]
+GATES=[(-10.25,y,9.5,"y",0,3.6) for y in (-53.5,-22.5)]+[(13.25,y,9.5,"y",0,3.6) for y in (-53.5,-22.5)]+[(x,-37.25,8.5,"x",0,3.4) for x in (-52,-27.5,-17)]+[(x,-36,9,"x",0,3.5) for x in (22,40.7,54)]+[(0,25.2,12,"y",0,3.1),(7.7,30.75,8.6,"x",0,3.3),(13.2,43.6,9.6,"y",2,2.7),(-40.6,-6.25,10.5,"x",2.4,2.4),(-24.5,-6.25,10.5,"x",0,3.4),(-20.5,37,8,"y",2,2.6)]
 STATUE={"A":(-62,3,3.),"B":(67,0,3.)}; HILLS=[]
 COVER=[]
 def S(*b): COVER.append(("S",box(*b)))
@@ -58,7 +58,7 @@ L(44,2,45.5,12); S(33,11,37,15)
 COL(60,36,2.2); COL(76,36,2.2); P("W",box(96,0,104.2,1.5)); COL(51,49,2.4)
 ARCH=["Left arch","Right arch","Cells","Gatehouse","Cross","Passage","Hall stair"]
 OPEN=[([(-89.6,-12),(-84,-12),(-84,24),(-89.6,24)],2.5),(box(45,-9,47,31),0),(box(-43,7,-38,18),2.5)]
-GAPS=[]
+GAPS=[]; FILL=[box(-43.4,17.2,-37,20.5)]
 def px(p): return (int(round((p[0]+R)/C)),int(round((p[1]+R)/C)))
 def fill(m,pts,v): cv2.fillPoly(m,[np.array([px(p) for p in pts],np.int32)],v)
 def grid():
@@ -73,6 +73,7 @@ def grid():
     keep=A==mid
     for n,p,h in CUTS:
         m0=H.copy(); put(-1,p,h); H[:]=np.where(keep,H,m0)
+    for p in FILL: m=np.zeros((N,N),np.uint8); fill(m,p,1); H[m>0]=np.nan; A[m>0]=-1
     K=np.zeros((N,N),np.uint8)
     for k,p in COVER:
         m=np.zeros((N,N),np.uint8); fill(m,p,1); K[(m>0)&~np.isnan(H)]="SLTWD".index(k)+1
