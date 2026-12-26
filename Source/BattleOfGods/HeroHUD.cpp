@@ -102,7 +102,7 @@ namespace
 }
 
 // ------------------------------------------------------------------ brushes
-UTexture2D* AHeroHUD::Art(const TCHAR* N) { TObjectPtr<UTexture2D>& P = Arts.FindOrAdd(N); if (!P) P = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/%s.%s"), N, N)); return P; }
+UTexture2D* AHeroHUD::Art(const TCHAR* N) { TObjectPtr<UTexture2D>& P = Arts.FindOrAdd(N); static TSet<FName> None_; if (!P && !None_.Contains(N)) { P = LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/%s.%s"), N, N)); if (!P) { None_.Add(N); UE_LOG(LogTemp, Display, TEXT("HERO no picture %s"), N); } } return P; }
 void AHeroHUD::Pic(const TCHAR* N, float X, float Y, float Wd, float Hd, FLinearColor C, float U0, float U1, float Rot)
 {
 	UTexture2D* A = Art(N); if (!A || !A->GetResource() || C.A*Al < .004f) return; if (Wd <= 0) Wd = A->GetSizeX()*.5f; if (Hd <= 0) Hd = A->GetSizeY()*.5f; C.A *= Al;
@@ -151,7 +151,7 @@ void AHeroHUD::Say(const TCHAR* N, float Vol, float Pitch)
 {
 	FName Nk(N); const int32 Tk = !FCString::Strcmp(N, TEXT("S_UI_Hover")) ? 3 : !FCString::Strcmp(N, TEXT("S_UI_Press")) ? 2 : !FCString::Strcmp(N, TEXT("S_UI_Hit")) ? 4 : 0;
 	if (Tk) { int32& W_ = TakeWas.FindOrAdd(Nk); W_ = (W_ + FMath::RandRange(1, Tk - 1))%Tk; Nk = FName(*FString::Printf(TEXT("%s_%d"), N, W_ + 1)); }
-	TObjectPtr<USoundBase>& S = Sounds.FindOrAdd(Nk); if (!S) S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/UI/%s.%s"), *Nk.ToString(), *Nk.ToString())); if (S) UGameplayStatics::PlaySound2D(this, S, Vol, Pitch);
+	TObjectPtr<USoundBase>& S = Sounds.FindOrAdd(Nk); static TSet<FName> None_; if (!S && !None_.Contains(Nk)) { S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/UI/%s.%s"), *Nk.ToString(), *Nk.ToString())); if (!S) { None_.Add(Nk); UE_LOG(LogTemp, Display, TEXT("HERO no ui sound %s"), *Nk.ToString()); } } if (S) UGameplayStatics::PlaySound2D(this, S, Vol, Pitch);
 }
 // the orchestra: what ends a life, a round, a match
 UAudioComponent* AHeroHUD::Score(const TCHAR* N, float Vol, float Late)

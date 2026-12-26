@@ -223,7 +223,7 @@ USoundAttenuation* AHeroMap::Range(float M)
 {
 	const int32 k = FMath::RoundToInt(M); if (TObjectPtr<USoundAttenuation>* F = Ranges.Find(k)) return *F; USoundAttenuation* A = NewObject<USoundAttenuation>(this); FSoundAttenuationSettings& S = A->Attenuation; S.bAttenuate = true; S.bSpatialize = true; S.DistanceAlgorithm = EAttenuationDistanceModel::NaturalSound; S.dBAttenuationAtMax = -48.f; S.AttenuationShape = EAttenuationShape::Sphere; S.AttenuationShapeExtents = FVector(FMath::Min(M*22.f, 700.f)); S.FalloffDistance = M*100.f; S.bAttenuateWithLPF = true; S.LPFRadiusMin = M*40.f; S.LPFRadiusMax = M*100.f; Ranges.Add(k, A); return A;
 }
-static USoundBase* Heard(const FString& N) { for (const TCHAR* D : { TEXT("Under"), TEXT("Barrow") }) if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/%s/Sound/%s.%s"), D, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet)) return S; return nullptr; }
+USoundBase* AHeroMap::Heard(const FString& N) { if (const TObjectPtr<USoundBase>* F = Known.Find(N)) return *F; TObjectPtr<USoundBase>& Keep = Known.Add(N); for (const TCHAR* D : { TEXT("Under"), TEXT("Barrow") }) if (USoundBase* S = LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/%s/Sound/%s.%s"), D, *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet)) { Keep = S; return S; } return nullptr; }
 void AHeroMap::Play(const FString& N, const FVector& P, float V, float Pt, float M) { if (USoundBase* S = Heard(N)) UGameplayStatics::PlaySoundAtLocation(this, S, P, V, Pt, 0.f, Range(M)); }
 void AHeroMap::Flat(const TCHAR* N, float V, float Pt) { if (USoundBase* S = Heard(N)) UGameplayStatics::PlaySound2D(this, S, V, Pt); }
 void AHeroMap::Step(const FVector& P, float V, bool bLand)

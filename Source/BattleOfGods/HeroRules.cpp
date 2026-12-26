@@ -132,7 +132,7 @@ bool AHeroState::Totems(float Dt, const int32 (&Up)[2])
 	// nobody left on one side: over, whatever anyone is carrying
 	if (!Up[0] || !Up[1]) { if ((Fell += Dt) > .8f) { UE_LOG(LogTemp, Display, TEXT("HERO round: %d over by fall, %d to %d up"), Round, Up[0], Up[1]); End(Up[0] ? 0 : Up[1] ? 1 : 2); return true; } } else Fell = 0.f;
 	const int32 a = Has(0), b = Has(1); if (OverAt != 0.f) { if (a >= 2 || b >= 2) { UE_LOG(LogTemp, Display, TEXT("HERO round: %d over by two totems after %.0f s of overtime"), Round, Ago(OverAt)); End(a >= 2 ? 0 : 1); return true; } if (Till > 0.f && N >= Till) { UE_LOG(LogTemp, Display, TEXT("HERO round: %d a draw after overtime, %d to %d totems"), Round, a, b); End(2); return true; } }
-	else if (Till > 0.f && N >= Till && Up[0] && Up[1]) { if (a != b) { UE_LOG(LogTemp, Display, TEXT("HERO round: %d over by the clock, %d to %d totems"), Round, a, b); End(a > b ? 0 : 1); return true; } OverAt = N; Till = N + OverSecs(); ForceNetUpdate(); UE_LOG(LogTemp, Display, TEXT("HERO round: %d overtime at %d to %d totems"), Round, a, b); }
+	else if (Till > 0.f && N >= Till && Up[0] && Up[1]) { if (a != b) { UE_LOG(LogTemp, Display, TEXT("HERO round: %d over by the clock, %d to %d totems"), Round, a, b); End(a > b ? 0 : 1); return true; } static const bool bSoon = FParse::Param(FCommandLine::Get(), TEXT("RingNow")); OverAt = bSoon ? N - PourSecs - CloseSecs : N; Till = N + OverSecs(); ForceNetUpdate(); UE_LOG(LogTemp, Display, TEXT("HERO round: %d overtime at %d to %d totems"), Round, a, b); }
 	return false;
 }
 /** the lifts and the Pillar */

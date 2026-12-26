@@ -1,7 +1,10 @@
 #include "HeroFx.h"
 #include "HeroMap.h"
 #include "HeroCharacter.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/AudioComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -9,9 +12,10 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "ProceduralMeshComponent.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+CSV_DECLARE_CATEGORY_EXTERN(Hero);
 
 namespace
 {
@@ -25,13 +29,13 @@ FLinearColor AHeroFx::Tint(uint8 P) { static const FLinearColor C[11] = { { 1.f,
 AHeroFx::AHeroFx()
 {
 	PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root")); static const TCHAR* N[4] = { TEXT("Floor"), TEXT("Smoke"), TEXT("Fire"), TEXT("Silk") };
-	for (int i = 0; i < 4; i++) { UProceduralMeshComponent* S = CreateDefaultSubobject<UProceduralMeshComponent>(N[i]); S->SetupAttachment(RootComponent); S->SetCastShadow(false); S->SetCollisionEnabled(ECollisionEnabled::NoCollision); S->bUseAsyncCooking = true; S->SetTranslucentSortPriority(i + 1); Sheet.Add(S); }
+	for (int i = 0; i < 4; i++) { UHeroSheet* S = CreateDefaultSubobject<UHeroSheet>(N[i]); S->SetupAttachment(RootComponent); S->SetCastShadow(false); S->SetCollisionEnabled(ECollisionEnabled::NoCollision); S->bNeverHidden = true; S->SetTranslucentSortPriority(i + 1); Sheet.Add(S); }
 	for (int i = 0; i < 8; i++) { UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("Lamp%d"), i)); L->SetupAttachment(RootComponent); L->SetCastShadows(false); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(0.f); L->SetAttenuationRadius(900.f); Lamps.Add(L); }
 }
 AHeroFx* AHeroFx::Get(UWorld* W) { if (!W) return nullptr; for (TActorIterator<AHeroFx> I(W); I; ++I) return *I; return W->SpawnActor<AHeroFx>(); }
 void AHeroFx::BeginPlay()
 {
-	Super::BeginPlay(); auto M = [](const TCHAR* N) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Colosseum/Materials/%s.%s"), N, N)); }; for (const TCHAR* N : { TEXT("M_FxGround"), TEXT("M_FxPuff"), TEXT("M_FxFire"), TEXT("M_FxSilk") }) Mats.Add(M(N)); RockM = M(TEXT("M_FxRock")); IceM = M(TEXT("M_FxIce")); GodM = M(TEXT("M_FxGod")); SpiritM = M(TEXT("M_FxSpirit")); SteelM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Characters/Hero/MI_HeroShield.MI_HeroShield")); IrisM = M(TEXT("M_FxIris")); ShellM = M(TEXT("M_FxShell")); HorseM = M(TEXT("M_FxHorse")); WaveMat = M(TEXT("M_FxWave"));
+	Super::BeginPlay(); Fetch(); auto M = [](const TCHAR* N) { return LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Colosseum/Materials/%s.%s"), N, N)); }; for (const TCHAR* N : { TEXT("M_FxGround"), TEXT("M_FxPuff"), TEXT("M_FxFire"), TEXT("M_FxSilk") }) Mats.Add(M(N)); RockM = M(TEXT("M_FxRock")); IceM = M(TEXT("M_FxIce")); GodM = M(TEXT("M_FxGod")); SpiritM = M(TEXT("M_FxSpirit")); SteelM = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Characters/Hero/MI_HeroShield.MI_HeroShield")); IrisM = M(TEXT("M_FxIris")); ShellM = M(TEXT("M_FxShell")); HorseM = M(TEXT("M_FxHorse")); WaveMat = M(TEXT("M_FxWave"));
 	for (const TCHAR* N : PieceName) Meshes.Add(LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Colosseum/Meshes/SM_%s.SM_%s"), N, N))); Range = LoadObject<USoundAttenuation>(nullptr, TEXT("/Game/Casts/ATT_Cast.ATT_Cast")); for (UMaterialInterface* X : Mats) if (!X) Missing++; for (UStaticMesh* X : Meshes) if (!X) Missing++;
 	Bits.Reserve(900);
 }
@@ -67,13 +71,23 @@ void AHeroFx::Zap(const FVector& A, const FVector& B, float Wide, float Life, ui
 	auto Make = [&](const FVector& a, const FVector& b, float J, int32 Deep) { TArray<FVector> P = { a, b }; float Of = float((b - a).Size())*J; for (int k = 0; k < Deep; k++) { TArray<FVector> N; for (int i = 0; i + 1 < P.Num(); i++) { N.Add(P[i]); const FVector D = (P[i + 1] - P[i]).GetSafeNormal(); FVector X, Y; Frame(D, X, Y); const float g = R.FRand()*6.28f; N.Add((P[i] + P[i + 1])*.5 + (X*FMath::Cos(g) + Y*FMath::Sin(g))*Of*R.FRandRange(.4f, 1.f)); } N.Add(P.Last()); P = MoveTemp(N); Of *= .52f; } return P; };
 	FFxZap Z; Z.P = Make(A, B, Jag, 5); Z.Wide = Wide; Z.Life = Life; Z.Pal = Pal; Z.Seed = R.FRand(); const TArray<FVector> Main = Z.P; Zaps.Add(Z); const float Ln = float((B - A).Size()); for (int f = 0; f < Forks; f++) { const int32 i = R.RandRange(3, Main.Num() - 5); const FVector D = ((Main[i + 1] - Main[i]).GetSafeNormal() + R.VRand()*.9).GetSafeNormal(); FFxZap F; F.P = Make(Main[i], Main[i] + D*Ln*R.FRandRange(.10f, .28f), .16f, 4); F.Wide = Wide*.42f; F.Life = Life*.7f; F.Pal = Pal; F.Seed = R.FRand(); Zaps.Add(F); }
 }
+int32 AHeroFx::Make(uint8 Mesh)
+{
+	const int32 i = Solids.AddDefaulted(); FFxSolid& S = Solids[i]; S.Mesh = Mesh; UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetupAttachment(RootComponent); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true); C->SetStaticMesh(Meshes[Mesh]); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetGenerateOverlapEvents(false); C->BoundsScale = 1.3f; const bool bShell = Mesh == Ball || Mesh == Tube, bStoneM = (Mesh >= SnakeBody && Mesh <= SnakeJaw) || Mesh == HandR || Mesh == HandL, bLit = Mesh <= IceShard || bStoneM || Mesh == StatueBody || Mesh == StatueArm; if (Mesh >= BowLimb) { C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(2); } C->SetCastShadow(bLit); if (bLit) { C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(2); } if (bShell) C->SetTranslucentSortPriority(2); C->RegisterComponent(); Bodies.Add(C); S.C = C;
+	UMaterialInterface* M = bShell ? ShellM : Mesh <= Slab3 || bStoneM ? RockM : Mesh == EPiece::Horse ? HorseM : Mesh == EPiece::WaveM ? WaveMat : Mesh <= IceShard ? IceM : Mesh == EPiece::Fist || Mesh == Ghost ? SpiritM : Mesh >= Bit1 && Mesh <= Bit8 ? SteelM : GodM; if (M) { S.M = UMaterialInstanceDynamic::Create(M, this); Mids.Add(S.M); for (int k = 0; k < FMath::Max(1, C->GetNumMaterials()); k++) C->SetMaterial(k, S.M); if (Mesh == EPiece::Eye) for (int k = 0; k < C->GetNumMaterials(); k++) { const FName N = C->GetMaterialSlotNames()[k]; if (N == "Iris") { UMaterialInstanceDynamic* X = UMaterialInstanceDynamic::Create(IrisM, this); Mids.Add(X); C->SetMaterial(k, X); } else if (N == "White") { UMaterialInstanceDynamic* X = UMaterialInstanceDynamic::Create(GodM, this); X->SetScalarParameterValue(TEXT("Pal"), PalLight); Mids.Add(X); C->SetMaterial(k, X); } } } S.C->SetVisibility(false); return i;
+}
+// loose stone and ice lie ready before the first fight, a few made each frame: a wall, a quake and a shield bursting at once then cost nothing extra
+void AHeroFx::Stock()
+{
+	struct FNeed { uint8 M; int32 N; }; static const FNeed L[] = { { Rock1, 90 }, { Rock2, 80 }, { Rock3, 80 }, { Slab1, 45 }, { Slab2, 45 }, { Slab3, 40 }, { Ice1, 24 }, { Ice2, 20 }, { Ice3, 24 }, { IceShard, 40 }, { SnakeBody, 15 }, { Ball, 6 }, { Tube, 4 }, { BowLimb, 6 }, { HeroSpear, 8 } };
+	for (int k = 0; k < 4 && StockAt < int32(UE_ARRAY_COUNT(L)); k++) { int32 n = 0; for (const FFxSolid& S : Solids) n += S.Mesh == L[StockAt].M; if (n >= L[StockAt].N) StockAt++; else Make(L[StockAt].M); }
+}
 int32 AHeroFx::Solid(uint8 Mesh, uint8 Pal, const FVector& P, const FVector& Scale, float Life, int32 Mode)
 {
 	int32 i = Solids.IndexOfByPredicate([Mesh](const FFxSolid& S) { return !S.bOn && S.Mesh == Mesh; });
 	if (i < 0)
 	{
-		i = Solids.AddDefaulted(); FFxSolid& S = Solids[i]; S.Mesh = Mesh; UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this); C->SetupAttachment(RootComponent); C->SetUsingAbsoluteLocation(true); C->SetUsingAbsoluteRotation(true); C->SetUsingAbsoluteScale(true); C->SetStaticMesh(Meshes[Mesh]); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetGenerateOverlapEvents(false); C->BoundsScale = 1.3f; const bool bShell = Mesh == Ball || Mesh == Tube, bStoneM = (Mesh >= SnakeBody && Mesh <= SnakeJaw) || Mesh == HandR || Mesh == HandL, bLit = Mesh <= IceShard || bStoneM || Mesh == StatueBody || Mesh == StatueArm; if (Mesh >= BowLimb) { C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(2); } C->SetCastShadow(bLit); if (bLit) { C->SetRenderCustomDepth(true); C->SetCustomDepthStencilValue(2); } if (bShell) C->SetTranslucentSortPriority(2); C->RegisterComponent(); Bodies.Add(C); S.C = C;
-		UMaterialInterface* M = bShell ? ShellM : Mesh <= Slab3 || bStoneM ? RockM : Mesh == EPiece::Horse ? HorseM : Mesh == EPiece::WaveM ? WaveMat : Mesh <= IceShard ? IceM : Mesh == EPiece::Fist || Mesh == Ghost ? SpiritM : Mesh >= Bit1 && Mesh <= Bit8 ? SteelM : GodM; if (M) { S.M = UMaterialInstanceDynamic::Create(M, this); Mids.Add(S.M); for (int k = 0; k < FMath::Max(1, C->GetNumMaterials()); k++) C->SetMaterial(k, S.M); if (Mesh == EPiece::Eye) for (int k = 0; k < C->GetNumMaterials(); k++) { const FName N = C->GetMaterialSlotNames()[k]; if (N == "Iris") { UMaterialInstanceDynamic* X = UMaterialInstanceDynamic::Create(IrisM, this); Mids.Add(X); C->SetMaterial(k, X); } else if (N == "White") { UMaterialInstanceDynamic* X = UMaterialInstanceDynamic::Create(GodM, this); X->SetScalarParameterValue(TEXT("Pal"), PalLight); Mids.Add(X); C->SetMaterial(k, X); } } }
+		i = Make(Mesh);
 	}
 	FFxSolid& S = Solids[i]; UStaticMeshComponent* C = S.C; UMaterialInstanceDynamic* M = S.M; S = FFxSolid(); S.C = C; S.M = M; S.Mesh = Mesh; S.Pal = Pal; S.bOn = true; S.P = P; S.S0 = S.S1 = Scale; S.Life = Life; S.Mode = Mode; S.Seed = R.FRand(); S.Q = FQuat(FVector::UpVector, R.FRand()*6.28f); if (M) { M->SetScalarParameterValue(TEXT("Pal"), Pal == PalStone ? PalFire : Pal); M->SetScalarParameterValue(TEXT("Seed"), S.Seed*9.f); M->SetScalarParameterValue(TEXT("T"), 0.f); M->SetScalarParameterValue(TEXT("Heat"), 0.f); M->SetScalarParameterValue(TEXT("Flash"), 0.f); M->SetScalarParameterValue(TEXT("Gain"), 1.f); } C->SetVisibility(false); return i;
 }
@@ -81,39 +95,45 @@ void AHeroFx::Drop(int32 i) { if (Solids.IsValidIndex(i) && Solids[i].bOn) { Sol
 int32 AHeroFx::Shell(uint8 Mesh, uint8 Pal, const FVector& P, const FVector& S0, const FVector& S1, float Life, float Kind) { const int32 i = Solid(Mesh, Pal, P, S0, Life, 4); FFxSolid& S = Solids[i]; S.S1 = S1; S.Q = FQuat::Identity; if (S.M) { S.M->SetScalarParameterValue(TEXT("Kind"), Kind); S.M->SetScalarParameterValue(TEXT("In"), 1.f); S.M->SetScalarParameterValue(TEXT("Lit"), 0.f); S.M->SetScalarParameterValue(TEXT("HitT"), 0.f); S.M->SetScalarParameterValue(TEXT("Len"), float(S1.Z)/100.f); } return i; }
 void AHeroFx::Lamp(const FVector& P, uint8 Pal, float Power, float Life, float Reach) { UPointLightComponent* L = Lamps[NextLamp]; LampS[NextLamp] = { 0.f, Life, Power }; NextLamp = (NextLamp + 1)%8; L->SetWorldLocation(P); L->SetLightColor(Tint(Pal)); L->SetAttenuationRadius(Reach); L->SetIntensity(Power); }
 void AHeroFx::Shake(const FVector& P, float Amt, float Reach) { for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (I->Here()) { const float D = float(FVector::Dist(I->GetActorLocation(), P)); I->Trauma = FMath::Min(1.f, I->Trauma + Amt*(1.f - Sm(Reach*.35f, Reach, D))); } }
+// every sound and picture is brought in quietly at the start, so nothing is ever read from the disk in the middle of a fight
+void AHeroFx::Fetch()
+{
+	IAssetRegistry& Reg = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get(); const TArray<FString> At = { TEXT("/Game/Casts"), TEXT("/Game/Under/Sound"), TEXT("/Game/UI"), TEXT("/Game/Colosseum/Sound"), TEXT("/Game/Barrow/Sound") }; Reg.ScanPathsSynchronous(At); TArray<FAssetData> L; for (const FString& D : At) Reg.GetAssetsByPath(FName(*D), L, true); TArray<FSoftObjectPath> P; for (const FAssetData& A : L) P.Add(A.GetSoftObjectPath()); if (!P.Num()) return;
+	Held = UAssetManager::GetStreamableManager().RequestAsyncLoad(P, FStreamableDelegate::CreateWeakLambda(this, [this, P] { for (const FSoftObjectPath& A : P) if (A.GetLongPackageName().StartsWith(TEXT("/Game/Casts/"))) if (USoundBase* S = Cast<USoundBase>(A.ResolveObject())) Sounds.Add(FName(*A.GetAssetName()), S); bAll = Sounds.Num() > 0; UE_LOG(LogTemp, Display, TEXT("HERO fetched %d things, %d sounds"), P.Num(), Sounds.Num()); }));
+}
 UAudioComponent* AHeroFx::Say(const TCHAR* Name, const FVector& P, float Vol, float Pitch, USceneComponent* On, float Wait)
 {
 	// a heap of falling stones is one rumble, not eighty clicks: small sounds of the same kind keep a little apart
 	if (!On) { static const TMap<FName, float> Apart = { { TEXT("RockLand"), .085f }, { TEXT("PrintStep"), .07f }, { TEXT("RockHit"), .05f }, { TEXT("WallSlab"), .05f }, { TEXT("WallFall"), .12f }, { TEXT("WallHit"), .06f } }; if (const float* Ap = Apart.Find(Name)) { static TMap<FName, double> Lt; double& l = Lt.FindOrAdd(Name, -9.); const double N = GetWorld()->GetTimeSeconds() + Wait; if (N >= l && N - l < *Ap) return nullptr; l = N; } }
 	// up to three takes of each sound; never the same one twice running
-	TArray<USoundBase*, TInlineAllocator<4>> L; for (int k = 0; k < 4; k++) { const FString N = k ? FString::Printf(TEXT("S_%s_%d"), Name, k) : FString::Printf(TEXT("S_%s"), Name); const FName K(*N); TObjectPtr<USoundBase>* F = Sounds.Find(K); if (!F) { F = &Sounds.Add(K, LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Casts/%s.%s"), *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet)); } if (*F) L.Add(F->Get()); }
+	TArray<USoundBase*, TInlineAllocator<4>> L; for (int k = 0; k < 4; k++) { const FString N = k ? FString::Printf(TEXT("S_%s_%d"), Name, k) : FString::Printf(TEXT("S_%s"), Name); const FName K(*N); TObjectPtr<USoundBase>* F = Sounds.Find(K); if (!F && bAll) continue; if (!F) { F = &Sounds.Add(K, LoadObject<USoundBase>(nullptr, *FString::Printf(TEXT("/Game/Casts/%s.%s"), *N, *N), nullptr, LOAD_NoWarn | LOAD_Quiet)); } if (*F) L.Add(F->Get()); }
 	if (!L.Num()) { static TSet<FName> Told; if (!Told.Contains(Name)) { Told.Add(Name); UE_LOG(LogTemp, Display, TEXT("HERO no sound %s"), Name); } return nullptr; } int32& La = LastSay.FindOrAdd(Name, -1); int32 i = R.RandRange(0, L.Num() - 1); if (i == La) i = (i + 1)%L.Num(); La = i; const float Pi = Pitch*R.FRandRange(.97f, 1.03f);
 	static const bool bNote = FString(FCommandLine::Get()).Contains(TEXT("FilmFps=")); if (bNote) UE_LOG(LogTemp, Display, TEXT("HERO heard %s %.3f vol %.2f pitch %.3f far %.0f wait %.2f"), *L[i]->GetName(), GetWorld()->GetTimeSeconds(), Vol, Pi, FVector::Dist(Eye, P), Wait);
 	if (On) return UGameplayStatics::SpawnSoundAttached(L[i], On, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, Vol, Pi, Wait, Range); return UGameplayStatics::SpawnSoundAtLocation(this, L[i], P, FRotator::ZeroRotator, Vol, Pi, Wait, Range);
 }
 
 // ---------------------------------------------------------------- drawing
-void AHeroFx::FQuad::Clear() { V.Reset(); N.Reset(); I.Reset(); A.Reset(); B.Reset(); C.Reset(); }
+FSheetData& AHeroFx::On(int32 i) { if (!Q[i]) { Q[i] = Sheet[i]->Fresh(); Q[i]->Clear(); } return *Q[i]; }
 void AHeroFx::Strip(const TArray<FVector>& P, const TArray<float>& W, const TArray<FLinearColor>& Cl, const TArray<float>& U, float Alpha, const TArray<FVector>* Lie)
 {
-	FQuad& q = Q[3]; const int32 n = P.Num(); if (n < 2) return; const int32 B = q.V.Num(); FVector Ls = FVector::ZeroVector;
-	for (int32 i = 0; i < n; i++) { const FVector T = (P[FMath::Min(i + 1, n - 1)] - P[FMath::Max(i - 1, 0)]).GetSafeNormal(), E = (Eye - P[i]).GetSafeNormal(); FVector S = (T ^ E).GetSafeNormal(1e-4, Ls); if (Lie) { const FVector l = (*Lie)[i]; S = (S*(.55f*float(S|l)) + l).GetSafeNormal(); } else if ((S|Ls) < 0) S = -S; Ls = S; for (int k = 0; k < 2; k++) { q.V.Add(P[i] + S*(k ? W[i] : -W[i])); q.N.Add(E); q.A.Add(FVector2D(double(U[i]), double(k))); q.B.Add(FVector2D(Alpha, 0)); q.C.Add(Cl[i]); } }
-	for (int32 i = 0; i < n - 1; i++) { const int32 a = B + i*2; q.I.Append({ a, a + 1, a + 2, a + 2, a + 1, a + 3 }); }
+	const int32 n = P.Num(); if (n < 2) return; FSheetData& q = On(3); const int32 B = q.More(n*2); FVector Ls = FVector::ZeroVector;
+	for (int32 i = 0; i < n; i++) { const FVector T = (P[FMath::Min(i + 1, n - 1)] - P[FMath::Max(i - 1, 0)]).GetSafeNormal(), E = (Eye - P[i]).GetSafeNormal(); FVector S = (T ^ E).GetSafeNormal(1e-4, Ls); if (Lie) { const FVector l = (*Lie)[i]; S = (S*(.55f*float(S|l)) + l).GetSafeNormal(); } else if ((S|Ls) < 0) S = -S; Ls = S; const FColor c = Cl[i].ToFColor(false); for (int k = 0; k < 2; k++) q.Put(B + i*2 + k, P[i] + S*(k ? W[i] : -W[i]), E, FVector2f(U[i], float(k)), FVector2f(Alpha, 0), c); }
+	for (int32 i = 0; i < n - 1; i++) { const int32 a = B + i*2; q.Quad(a, a + 1, a + 2, a + 3); }
 }
 void AHeroFx::Card(int32 S, const FVector& P, const FVector& X, const FVector& Y, const FLinearColor& C, const FVector2D& Bu)
 {
-	FQuad& q = Q[S]; const int32 B = q.V.Num(); const FVector N = (Eye - P).GetSafeNormal(); static const FVector2D K[4] = { { 0, 1 }, { 1, 1 }, { 0, 0 }, { 1, 0 } }; for (const FVector2D& k : K) { q.V.Add(P + X*(k.X*2 - 1) + Y*(1 - k.Y*2)); q.N.Add(N); q.A.Add(k); q.B.Add(Bu); q.C.Add(C); } q.I.Append({ B, B + 1, B + 2, B + 2, B + 1, B + 3 });
+	FSheetData& q = On(S); const int32 B = q.More(4); int32 j = B; const FColor c = C.ToFColor(false); const FVector2f Bf(Bu); const FVector N = (Eye - P).GetSafeNormal(); static const FVector2D K[4] = { { 0, 1 }, { 1, 1 }, { 0, 0 }, { 1, 0 } }; for (const FVector2D& k : K) q.Put(j++, P + X*(k.X*2 - 1) + Y*(1 - k.Y*2), N, FVector2f(k), Bf, c); q.Quad(B, B + 1, B + 2, B + 3);
 }
 void AHeroFx::Line(const TArray<FVector>& P, const TArray<float>& W, uint8 Pal, float Kind, float Age, float Alpha) { TArray<FLinearColor> C; TArray<float> U; float s = 0; for (int i = 0; i < P.Num(); i++) { if (i) s += float((P[i] - P[i - 1]).Size())*.01f; U.Add(s); C.Add(Col(Age, Kind, .31f, Pal)); } Strip(P, W, C, U, Alpha); }
 void AHeroFx::Horn(TFunctionRef<FVector(float)> Ln, float Len, float R0, float R1, float Hot, float Alpha, uint8 Pal, TFunctionRef<void(FVector&)> Push)
 {
-	FQuad& q = Q[3]; constexpr int32 M = 26, K = 22; const int32 B = q.V.Num(); FVector X = FVector::RightVector, Y = FVector::UpVector;
+	FSheetData& q = On(3); constexpr int32 M = 26, K = 22; const int32 B = q.More((M + 1)*(K + 1)); FVector X = FVector::RightVector, Y = FVector::UpVector;
 	for (int i = 0; i <= M; i++)
 	{
 		const float s = float(i)/M, d = Len*s; const FVector C = Ln(d), D = (Ln(d + 12.f) - Ln(FMath::Max(d - 12.f, 0.f))).GetSafeNormal(1e-4, FVector::ForwardVector); Frame(D, X, Y); const float Rd = FMath::Lerp(R0, R1, FMath::Pow(s, .85f))*(1.f + .10f*FMath::Sin(d*.021f - Clock*24.f + Hot*3.f));
-		for (int k = 0; k <= K; k++) { const float a = (float(k)/K - .25f)*2.f*PI; const FVector N = X*FMath::Cos(a) + Y*FMath::Sin(a); FVector V = C + N*Rd*(1.f + .16f*FMath::Sin(a*3.f + d*.016f - Clock*15.f)) + FVector(0, 0, 22.f*s*s); if (const float Gd = FBarrow::Ground(V, Ground); V.Z < Gd + 5.f && V.Z > Gd - 150.f) V.Z = Gd + 5.f + FMath::Frac(k*.37f)*5.f; Push(V); q.V.Add(V); q.N.Add(N); q.A.Add(FVector2D(d*.01f, float(k)/K)); q.B.Add(FVector2D(Alpha, s)); q.C.Add(Col(s, .35f, Hot, Pal)); }
+		for (int k = 0; k <= K; k++) { const float a = (float(k)/K - .25f)*2.f*PI; const FVector N = X*FMath::Cos(a) + Y*FMath::Sin(a); FVector V = C + N*Rd*(1.f + .16f*FMath::Sin(a*3.f + d*.016f - Clock*15.f)) + FVector(0, 0, 22.f*s*s); if (const float Gd = FBarrow::Ground(V, Ground); V.Z < Gd + 5.f && V.Z > Gd - 150.f) V.Z = Gd + 5.f + FMath::Frac(k*.37f)*5.f; Push(V); q.Put(B + i*(K + 1) + k, V, N, FVector2f(d*.01f, float(k)/K), FVector2f(Alpha, s), Col(s, .35f, Hot, Pal).ToFColor(false)); }
 	}
-	for (int i = 0; i < M; i++) for (int k = 0; k < K; k++) { const int32 a = B + i*(K + 1) + k, b = a + K + 1; q.I.Append({ a, a + 1, b, b, a + 1, b + 1 }); }
+	for (int i = 0; i < M; i++) for (int k = 0; k < K; k++) { const int32 a = B + i*(K + 1) + k, b = a + K + 1; q.Quad(a, a + 1, b, b + 1); }
 }
 // a bright drop of light, pointed behind and blunt in front
 void AHeroFx::Dart(const FVector& P, const FVector& D, float Len, float Wide, uint8 Pal) { TArray<FVector> L; TArray<float> Wd; for (int i = 0; i <= 14; i++) { const float s = i/14.f; L.Add(P + D*double((s - .78f)*Len)); Wd.Add(Wide*FMath::Pow(1e-4f + FMath::Abs(FMath::Sin(FMath::Pow(s, 1.9f)*PI)), .8f)); } Line(L, Wd, Pal, .75f, .05f); }
@@ -197,7 +217,7 @@ void AHeroFx::Warm()
 }
 void AHeroFx::Draw(float Dt, const FVector& E)
 {
-	Eye = E; Clock += Dt; if (WarmN < 3 && Clock > .3f + WarmN*.5f) { WarmN++; Warm(); } MoveSolids(Dt); for (int i = 0; i < 8; i++) { FLampS& L = LampS[i]; if (L.Age < L.Life) { L.Age += Dt; const float t = FMath::Min(L.Age/L.Life, 1.f); Lamps[i]->SetIntensity(L.Power*(1.f - t)*(1.f - t)); } }
+	Eye = E; Clock += Dt; if (WarmN < 3 && Clock > .3f + WarmN*.5f) { WarmN++; Warm(); } if (WarmN) Stock(); MoveSolids(Dt); for (int i = 0; i < 8; i++) { FLampS& L = LampS[i]; if (L.Age < L.Life) { L.Age += Dt; const float t = FMath::Min(L.Age/L.Life, 1.f); Lamps[i]->SetIntensity(L.Power*(1.f - t)*(1.f - t)); } }
 	// floor
 	for (int i = Marks.Num() - 1; i >= 0; i--) { FFxMark& M = Marks[i]; M.Age += Dt; { static const bool bOld = FParse::Param(FCommandLine::Get(), TEXT("FxOld")); if (bOld && M.bHold && M.Age > 14.f && M.Age - Dt <= 14.f) UE_LOG(LogTemp, Display, TEXT("HERO fx old mark, kind %d colour %d at %s"), int32(M.Kind), int32(M.Pal), *M.P.ToCompactString()); } if ((!M.bHold && M.Age >= M.Life) || M.Age > 45.f) { Marks.RemoveAt(i); continue; } const float g = Out(M.Age/FMath::Max(M.In, .01f), 2.6f), t = M.Age/M.Life; FVector X(FMath::Cos(M.Yaw), FMath::Sin(M.Yaw), 0), Y(-X.Y, X.X, 0); if (M.N.Z < .9995) { X = (X - M.N*(X|M.N)).GetSafeNormal(); Y = M.N ^ X; } float Rr = M.R, Ag = 0.f, Rev = 1.f; const bool bRing = M.Kind == GSun || M.Kind == GWave; if (bRing) { Rr = M.R*(.25f + .75f*Out(t, 3.2f)); Ag = t; } else if (M.Kind == GTarget) { Ag = M.bHold ? 0.f : t; Rev = FMath::Max(M.Fill, 0.f); Rr = M.R*(1.f + .25f*(1.f - g)); } else { Rev = g; Ag = Sm(.55f, 1.f, t); if (M.Kind == GCrack || M.Kind == GScorch) Ag = t; } if (M.Kind >= GSigil) { Rev = M.Fill >= 0.f ? M.Fill : FMath::Min(M.Age/FMath::Max(M.In, .01f), 1.f); Ag = M.bHold ? 0.f : t; } if (M.bFree) { Card(0, M.P, M.X*Rr, M.Y*(M.Kind == GRift ? 230.f : Rr), Col(Ag, M.Kind*.1f, M.Seed, M.Pal), FVector2D(Rr, Rev)); continue; } Card(0, M.P + M.N*((M.N.Z < .9995 ? 5.f : 2.6f) + .12f*(M.Id%9)), X*Rr, Y*Rr, Col(Ag, M.Kind*.1f, M.Seed, M.Pal), FVector2D(Rr, Rev)); }
 	// fire, dust, sparks: moved in small steps, drawn far to near
@@ -206,5 +226,5 @@ void AHeroFx::Draw(float Dt, const FVector& E)
 	for (const TPair<float, int32>& o : Or) { const FFxBit& b = Bits[o.Value]; const float t = b.Age/b.Life, S = FMath::Lerp(b.S0, b.S1, b.Kind == 1 ? Out(t, 1.8f) : Out(t, 2.2f)); const FVector N = (Eye - b.P).GetSafeNormal(); FVector X = (Up ^ N).GetSafeNormal(1e-4, FVector::RightVector), Y = N ^ X; if (b.bAlong) { const FVector A = b.V - N*(b.V|N); if (A.SizeSquared() > 100.) { Y = FMath::Lerp(Y, A.GetSafeNormal(), FMath::Min(1., A.Size()/160.)).GetSafeNormal(1e-4, Y); X = (Y ^ N).GetSafeNormal(); } } else { const float c = FMath::Cos(b.Turn), s = FMath::Sin(b.Turn); const FVector X1 = X*c + Y*s; Y = Y*c - X*s; X = X1; } const float Str = b.bAlong ? 1.f + FMath::Min(.7f, float(b.V.Size())*.0006f) : 1.f; Card(b.Kind == 1 ? 2 : 1, b.P, X*S*.5f, Y*S*.5f*Str, Col(Sm(b.Fade, 1.f, t)*.95f, b.Heat*(1.f - t), b.Seed, b.Pal), FVector2D(FMath::Lerp(b.F0, b.F1, t), b.Var)); }
 	for (FFxTrail& T : Trails) if (T.bUsed) DrawTrail(T); for (int i = Swirls.Num() - 1; i >= 0; i--) { Swirls[i].Age += Dt; if (Swirls[i].Age >= Swirls[i].Life) Swirls.RemoveAt(i); else DrawSwirl(Swirls[i]); } for (int i = Blooms.Num() - 1; i >= 0; i--) { Blooms[i].Age += Dt; if (Blooms[i].Age >= Blooms[i].Life) Blooms.RemoveAt(i); else DrawBloom(Blooms[i]); } for (int i = Zaps.Num() - 1; i >= 0; i--) { Zaps[i].Age += Dt; if (Zaps[i].Age >= Zaps[i].Life) Zaps.RemoveAt(i); else DrawZap(Zaps[i]); }
 	TP.SetNum(3); TW.SetNum(3); TU = { 0.f, .5f, 1.f }; TC.SetNum(3); for (const FFxBit& s : Bits) if (!s.Kind) { const float u = s.Age/s.Life, Sz = s.S0*(1.f - u*u); const FVector T = s.V.GetSafeNormal(1e-3, Up)*(Sz*(1.4f + FMath::Min(float(s.V.Size())*.006f, 9.f))); TP = { s.P - T, s.P, s.P + T }; TW = { 0.f, Sz*.62f, 0.f }; TC[0] = TC[1] = TC[2] = Col(u, .25f, s.Seed, s.Pal); Strip(TP, TW, TC, TU, 1.f); }
-	static const TArray<FVector2D> No; static const TArray<FProcMeshTangent> Tg; for (int i = 0; i < 4; i++) { FQuad& q = Q[i]; const bool bOn = q.V.Num() > 0; if (bOn) { Sheet[i]->CreateMeshSection_LinearColor(0, q.V, q.I, q.N, q.A, q.B, No, No, q.C, Tg, false, false); if (Sheet[i]->GetMaterial(0) != Mats[i]) Sheet[i]->SetMaterial(0, Mats[i]); } else if (bShown[i]) Sheet[i]->ClearMeshSection(0); bShown[i] = bOn; q.Clear(); }
+	{ static const bool bCount = FParse::Param(FCommandLine::Get(), TEXT("CountParts")); static float Lw = 0; if (bCount && Clock - Lw > 5.f) { Lw = Clock; int32 K[PieceN] = {}; for (const FFxSolid& s : Solids) K[s.Mesh]++; FString o; for (int i = 0; i < PieceN; i++) o += FString::Printf(TEXT("%s:%d "), PieceName[i], K[i]); UE_LOG(LogTemp, Display, TEXT("HERO parts %d: %s"), Solids.Num(), *o); } } CSV_SCOPED_TIMING_STAT(Hero, FxSend); for (int i = 0; i < 4; i++) { const bool bOn = Q[i] && Q[i]->I.Num() > 0; if (bOn || bShown[i]) { if (Sheet[i]->GetMaterial(0) != Mats[i]) Sheet[i]->SetMaterial(0, Mats[i]); On(i); Sheet[i]->Give(Q[i]); Q[i].Reset(); } bShown[i] = bOn; }
 }

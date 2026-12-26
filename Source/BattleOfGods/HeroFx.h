@@ -3,9 +3,10 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "HeroSheet.h"
 #include "HeroFx.generated.h"
 
-class UProceduralMeshComponent; class UStaticMeshComponent; class UStaticMesh; class UPointLightComponent; class UMaterialInstanceDynamic; class UMaterialInterface; class USoundBase; class USoundAttenuation; class UAudioComponent;
+class UHeroSheet; class UStaticMeshComponent; class UStaticMesh; class UPointLightComponent; class UMaterialInstanceDynamic; class UMaterialInterface; class USoundBase; class USoundAttenuation; class UAudioComponent;
 
 /** colour tables in M_Fx*: rim, dark, mid, bright, core */
 enum EPal : uint8 { PalGold, PalFire, PalIce, PalVolt, PalStone, PalLight, PalSea, PalBlue, PalSand, PalFoe, PalAsh };
@@ -63,12 +64,12 @@ public:
 	const FVector& Viewer() const { return Eye; } void Warm(); TArray<FFxBit>* All() { return &Bits; } int32 Count() const { return Bits.Num(); } FString Report() const;
 	static FLinearColor Tint(uint8 Pal);
 private:
-	struct FQuad { TArray<FVector> V, N; TArray<int32> I; TArray<FVector2D> A, B; TArray<FLinearColor> C; void Clear(); }; FQuad Q[4];
+	TSharedPtr<struct FStreamableHandle> Held; bool bAll = false; void Fetch(); int32 Make(uint8 Mesh); void Stock(); int32 StockAt = 0; FSheetRef Q[4]; FSheetData& On(int32 i);
 	void Strip(const TArray<FVector>& P, const TArray<float>& W, const TArray<FLinearColor>& Col, const TArray<float>& U, float Alpha, const TArray<FVector>* Lie = nullptr);
 	void Card(int32 Sec, const FVector& P, const FVector& X, const FVector& Y, const FLinearColor& C, const FVector2D& B);
 	void DrawTrail(FFxTrail& T); void DrawSwirl(FFxSwirl& S); void DrawBloom(FFxBloom& B); void DrawZap(FFxZap& Z); void MoveSolids(float Dt);
 	static FLinearColor Col(float Age, float Kind, float Seed, uint8 Pal) { return FLinearColor(FMath::Clamp(Age, 0.f, 1.f), Kind, FMath::Frac(Seed), (Pal + .5f)/16.f); }
-	UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Sheet; UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Mats; UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Meshes; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Bodies; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mids; UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; UPROPERTY() TMap<FName, TObjectPtr<USoundBase>> Sounds; UPROPERTY() TObjectPtr<USoundAttenuation> Range;
+	UPROPERTY() TArray<TObjectPtr<UHeroSheet>> Sheet; UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Mats; UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Meshes; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Bodies; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mids; UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; UPROPERTY() TMap<FName, TObjectPtr<USoundBase>> Sounds; UPROPERTY() TObjectPtr<USoundAttenuation> Range;
 	UPROPERTY() TObjectPtr<UMaterialInterface> RockM; UPROPERTY() TObjectPtr<UMaterialInterface> IceM; UPROPERTY() TObjectPtr<UMaterialInterface> GodM; UPROPERTY() TObjectPtr<UMaterialInterface> SpiritM; UPROPERTY() TObjectPtr<UMaterialInterface> SteelM; UPROPERTY() TObjectPtr<UMaterialInterface> IrisM; UPROPERTY() TObjectPtr<UMaterialInterface> ShellM; UPROPERTY() TObjectPtr<UMaterialInterface> HorseM; UPROPERTY() TObjectPtr<UMaterialInterface> WaveMat;
 	struct FLampS { float Age = 9, Life = 1, Power = 0; }; FLampS LampS[8]; int32 NextLamp = 0, NextMark = 1; TMap<FName, int32> LastSay;
 	TArray<FFxBit> Bits; TArray<FFxTrail> Trails; TArray<FFxSwirl> Swirls; TArray<FFxBloom> Blooms; TArray<FFxMark> Marks; TArray<FFxZap> Zaps; TArray<FFxSolid> Solids; FVector Eye = FVector::ZeroVector; bool bShown[4] = {}; int32 WarmN = 0; int32 Missing = 0;

@@ -5,6 +5,6 @@ public class BattleOfGods : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs; bUseUnity = false;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI", "Slate", "SlateCore", "Sockets", "Networking", "ApplicationCore", "EOSShared", "EOSSDK", "SocketSubsystemEOS" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore", "RHI", "Slate", "SlateCore", "Sockets", "Networking", "ApplicationCore", "AssetRegistry", "EOSShared", "EOSSDK", "SocketSubsystemEOS" });
 	}
 }

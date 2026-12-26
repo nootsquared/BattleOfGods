@@ -3,14 +3,13 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "ProceduralMeshComponent.h"
 
 namespace { float Sm(float A, float B, float X) { const float T = FMath::Clamp((X - A)/(B - A), 0.f, 1.f); return T*T*(3.f - 2.f*T); } constexpr float Life = .50f, Step = 12.f; }
 
 AHeroDash::AHeroDash()
 {
 	PrimaryActorTick.bCanEverTick = false; RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	Trail = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Trail")); Trail->SetupAttachment(RootComponent); Trail->SetCastShadow(false); Trail->SetCollisionEnabled(ECollisionEnabled::NoCollision); Trail->bUseAsyncCooking = true; Trail->SetTranslucentSortPriority(3);
+	Trail = CreateDefaultSubobject<UHeroSheet>(TEXT("Trail")); Trail->SetupAttachment(RootComponent); Trail->SetCastShadow(false); Trail->SetCollisionEnabled(ECollisionEnabled::NoCollision); Trail->bNeverHidden = true; Trail->SetTranslucentSortPriority(3);
 	for (int i = 0; i < 2; i++) { Ring[i] = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Ring%d"), i)); Ring[i]->SetupAttachment(RootComponent); Ring[i]->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane"))); Ring[i]->SetCastShadow(false); Ring[i]->SetCollisionEnabled(ECollisionEnabled::NoCollision); Ring[i]->SetVisibility(false); }
 	Lamp = CreateDefaultSubobject<UPointLightComponent>(TEXT("Lamp")); Lamp->SetupAttachment(RootComponent); Lamp->SetCastShadows(false); Lamp->SetLightColor(FLinearColor(1.f, .60f, .20f)); Lamp->SetAttenuationRadius(620.f); Lamp->SetIntensityUnits(ELightUnits::Candelas); Lamp->SetIntensity(0.f);
 }
@@ -18,13 +17,12 @@ void AHeroDash::BeginPlay()
 {
 	Super::BeginPlay(); TrailMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Colosseum/Materials/M_DashTrail.M_DashTrail")); UMaterialInterface* Rm = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Colosseum/Materials/M_DashSun.M_DashSun")); for (int i = 0; i < 2; i++) RingM[i] = Ring[i]->CreateDynamicMaterialInstance(0, Rm);
 }
-void AHeroDash::FQuad::Clear() { V.Reset(); N.Reset(); I.Reset(); A.Reset(); C.Reset(); }
 // a band that always turns its flat side to the eye
-void AHeroDash::FQuad::Strip(const TArray<FVector>& P, const TArray<float>& W, const TArray<FLinearColor>& Col, const TArray<float>& U, const FVector& Eye, const TArray<FVector>* Lie)
+void AHeroDash::Strip(const TArray<FVector>& P, const TArray<float>& W, const TArray<FLinearColor>& Col, const TArray<float>& U, const FVector& Eye, const TArray<FVector>* Lie)
 {
-	const int32 n = P.Num(); if (n < 2) return; const int32 B = V.Num(); FVector Ls = FVector::ZeroVector;
-	for (int32 i = 0; i < n; i++) { const FVector T = (P[FMath::Min(i + 1, n - 1)] - P[FMath::Max(i - 1, 0)]).GetSafeNormal(), E = (Eye - P[i]).GetSafeNormal(); FVector S = (T ^ E).GetSafeNormal(1e-4, Ls); if (Lie) { const FVector q = (*Lie)[i]; S = (S*(.55f*float(S|q)) + q).GetSafeNormal(); } else if ((S|Ls) < 0) S = -S; Ls = S; for (int k = 0; k < 2; k++) { V.Add(P[i] + S*(k ? W[i] : -W[i])); N.Add(E); A.Add(FVector2D(double(U[i]), double(k))); C.Add(Col[i]); } }
-	for (int32 i = 0; i < n - 1; i++) { const int32 a = B + i*2; I.Append({ a, a + 1, a + 2, a + 2, a + 1, a + 3 }); }
+	const int32 n = P.Num(); if (n < 2) return; FSheetData& q = *Q; const int32 B = q.More(n*2); FVector Ls = FVector::ZeroVector;
+	for (int32 i = 0; i < n; i++) { const FVector T = (P[FMath::Min(i + 1, n - 1)] - P[FMath::Max(i - 1, 0)]).GetSafeNormal(), E = (Eye - P[i]).GetSafeNormal(); FVector S = (T ^ E).GetSafeNormal(1e-4, Ls); if (Lie) { const FVector l = (*Lie)[i]; S = (S*(.55f*float(S|l)) + l).GetSafeNormal(); } else if ((S|Ls) < 0) S = -S; Ls = S; const FColor c = Col[i].ToFColor(false); for (int k = 0; k < 2; k++) q.Put(B + i*2 + k, P[i] + S*(k ? W[i] : -W[i]), E, FVector2f(U[i], float(k)), FVector2f(0, 0), c); }
+	for (int32 i = 0; i < n - 1; i++) { const int32 a = B + i*2; q.Quad(a, a + 1, a + 2, a + 3); }
 }
 void AHeroDash::Add(const FVector& P)
 {
@@ -53,9 +51,9 @@ void AHeroDash::Arrive(const FVector& Mid, float Ground)
 }
 void AHeroDash::Draw(float Dt, const FVector& Eye)
 {
-	Clock += Dt; Heat += ((bGo ? 1.f : 0.f) - Heat)*(1.f - FMath::Exp(-(bGo ? 40.f : 9.f)*Dt)); Lamp->SetIntensity(Heat > .01f ? 9.f*Heat : 0.f); Lamp->SetWorldLocation(Head + FVector(0, 0, 45)); if (!Busy()) { if (bShown) { Trail->ClearAllMeshSections(); bShown = false; } return; }
+	Clock += Dt; Heat += ((bGo ? 1.f : 0.f) - Heat)*(1.f - FMath::Exp(-(bGo ? 40.f : 9.f)*Dt)); Lamp->SetIntensity(Heat > .01f ? 9.f*Heat : 0.f); Lamp->SetWorldLocation(Head + FVector(0, 0, 45)); if (!Busy()) { if (bShown) { Q = Trail->Fresh(); Q->Clear(); Trail->Give(Q); Q.Reset(); bShown = false; } return; }
 	for (int i = 0; i < 2; i++) { RingT[i] += Dt; const float t = RingT[i]/(i ? .55f : .48f); Ring[i]->SetVisibility(t < 1.f); if (t < 1.f && RingM[i]) { const float S = (i ? 2.7f : 3.3f)*(1.f - FMath::Pow(1.f - t, 3.2f))*.72f + .9f; Ring[i]->SetWorldScale3D(FVector(S, S, 1)); RingM[i]->SetScalarParameterValue(TEXT("T"), t); } else RingT[i] = 9.f; }
-	int32 Cut = 0; while (Cut < Path.Num() && Clock - Path[Cut].T > Life) Cut++; if (Cut) Path.RemoveAt(0, Cut); if (Path.Num() < 2 && !bGo) Path.Reset(); Q.Clear();
+	int32 Cut = 0; while (Cut < Path.Num() && Clock - Path[Cut].T > Life) Cut++; if (Cut) Path.RemoveAt(0, Cut); if (Path.Num() < 2 && !bGo) Path.Reset(); Q = Trail->Fresh(); Q->Clear();
 	const int32 n = Path.Num(); const FVector Up = FVector::UpVector, Sd = (Up ^ Fwd).GetSafeNormal(1e-4, FVector::RightVector);
 	if (n >= 3)
 	{
@@ -70,19 +68,19 @@ void AHeroDash::Draw(float Dt, const FVector& Eye)
 				const FVector Rn = Sd*FMath::Cos(An) + Up*FMath::Sin(An)*1.25f, Tn = Up*FMath::Cos(An) - Sd*FMath::Sin(An); const float Rd = h.Rad*(.15f + .85f*Gather)*(.4f + .6f*Start)*(1.f + 1.1f*u);
 				P[i] = p.P + Rn*Rd + Up*(h.Hz*Gather + a*a*(60.f + 14.f*r)) + (Sd*FMath::Sin(p.S*.013f + r*1.7f + Seed) + Up*FMath::Sin(p.S*.017f + r*2.9f))*9.f*u; Side[i] = Tn; W[i] = h.Wide*FMath::Pow(Sm(-4.f, h.Kind > .9f ? 90.f : 120.f, Dh), .8f)*Sm(0.f, h.Kind > .9f ? 160.f : 70.f, p.S + 6.f)*(1.f - .45f*u)*(1.f + .25f*FMath::Sin(p.S*.011f + r*2.1f + Seed)); if (h.Kind > .9f) W[i] *= 1.f - u; U[i] = p.S*.01f + r*3.7f + Seed; Cl[i] = FLinearColor(u, h.Kind, FMath::Frac(r*.317f + Seed), 1.f);
 			}
-			Q.Strip(P, W, Cl, U, Eye, h.Kind > .9f ? nullptr : &Side);
+			Strip(P, W, Cl, U, Eye, h.Kind > .9f ? nullptr : &Side);
 		}
 		// the last ribbons wind once round him as he comes back
 		if (!bGo && Clock - EndT < .42f) for (int r = 0; r < 3; r++)
 		{
 			const float e = (Clock - EndT)/.42f; const int32 m = 26; TArray<FVector> Pa; TArray<float> Wa, Ua; TArray<FLinearColor> Ca; for (int i = 0; i < m; i++) { const float s = float(i)/(m - 1), An = Spin + r*2.09f + (e*1.35f + s*.62f)*2.f*PI*.8f, Rd = FMath::Lerp(30.f, 62.f, FMath::Sqrt(e)); Pa.Add(Head + (Sd*FMath::Cos(An) + Fwd*FMath::Sin(An))*Rd + Up*(-70.f + r*34.f + (e*.9f + s*.5f)*88.f)); Wa.Add((2.6f - r*.5f)*FMath::Sin(s*PI)*(1.f - e*e)); Ua.Add(s*2.f + r + Seed); Ca.Add(FLinearColor(e, 1.f, r*.3f, 1.f)); }
-			Q.Strip(Pa, Wa, Ca, Ua, Eye);
+			Strip(Pa, Wa, Ca, Ua, Eye);
 		}
 	}
 	for (int32 i = Sparks.Num() - 1; i >= 0; i--)
 	{
 		FSpark& s = Sparks[i]; s.Age += Dt; if (s.Age > s.Life) { Sparks.RemoveAtSwap(i); continue; } s.V *= FMath::Exp(-3.4f*Dt); s.V.Z -= 210.f*Dt; s.P += s.V*Dt; const float u = s.Age/s.Life, Sz = s.Size*(1.f - u*u); const FVector T = s.V.GetSafeNormal(1e-3, Up)*(Sz*(1.4f + float(s.V.Size())*.006f));
-		Q.Strip({ s.P - T, s.P, s.P + T }, { 0.f, Sz*.62f, 0.f }, { FLinearColor(u, .25f, s.Seed, 1), FLinearColor(u, .25f, s.Seed, 1), FLinearColor(u, .25f, s.Seed, 1) }, { 0.f, .5f, 1.f }, Eye);
+		Strip({ s.P - T, s.P, s.P + T }, { 0.f, Sz*.62f, 0.f }, { FLinearColor(u, .25f, s.Seed, 1), FLinearColor(u, .25f, s.Seed, 1), FLinearColor(u, .25f, s.Seed, 1) }, { 0.f, .5f, 1.f }, Eye);
 	}
-	if (Q.I.Num()) { Trail->CreateMeshSection_LinearColor(0, Q.V, Q.I, Q.N, Q.A, Q.C, TArray<FProcMeshTangent>(), false); Trail->SetMaterial(0, TrailMat); bShown = true; } else if (bShown) { Trail->ClearAllMeshSections(); bShown = false; }
+	const bool bAny = Q->I.Num() > 0; if (bAny || bShown) { if (Trail->GetMaterial(0) != TrailMat) Trail->SetMaterial(0, TrailMat); Trail->Give(Q); } Q.Reset(); bShown = bAny;
 }
