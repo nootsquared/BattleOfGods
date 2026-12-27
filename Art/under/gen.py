@@ -29,7 +29,10 @@ A_=A.copy(); q=lambda a:np.where(np.isnan(a),-32768,np.round(np.nan_to_num(a)*10
 rf=np.full((n,n),32767)
 for cx,cy,w,al,z,sp in B.GATES:                          # the stone over each arched way stops a spell like any other
     r=w/2-.35; k=min(1,(RIM-.55-z-sp-.75)/r); u,v=(X-cx,Y-cy) if al=="y" else (Y-cy,X-cx); m=(abs(u)<w/2+.35)&(abs(v)<.9); h=np.where(abs(u)<r,z+sp+.24+np.sqrt(np.clip(r*r-u*u,0,None))*k,z+sp); rf=np.where(m,h*100,rf)
-top=np.full((n,n),RIM); nm="|".join(names).encode(); fl=(np.isin(An,[names.index("West lift")])*4+np.isin(An,[names.index("East lift")])*8).astype("u1")*W; O_=r"C:\BattleOfGods\Content\Under\Data\plan.bin"
+top=np.full((n,n),RIM)
+for cy,z in B.STARTS:                                   # the gate houses: piers that stop everything, stone over the three ways, and way 8, shut while people wait
+    r=B.WAY; sp=2.9; k=(RIM-.62-z-sp-.24)/r; m=(abs(Y-cy)<1.0)&(abs(X)<13.2)&W; u=np.min([abs(X-c) for c in B.WAYS],0); pier=m&(u>r); h=np.where(u<r,z+sp+.24+np.sqrt(np.clip(r*r-u*u,0,None))*k,z+2.); rf=np.where(m,h*100,rf); top[m]=B.HOUSE; K2[pier]=1; K2[m&~pier&(abs(Y-cy)<.4)]=8
+nm="|".join(names).encode(); fl=(np.isin(An,[names.index("West lift")])*4+np.isin(An,[names.index("East lift")])*8).astype("u1")*W; O_=r"C:\BattleOfGods\Content\Under\Data\plan.bin"
 open(O_,"wb").write(struct.pack("<iffi",n,C,R,len(nm))+nm+q(H).tobytes()+q(top).tobytes()+rf.astype('<i2').tobytes()+K2.astype("u1").tobytes()+np.where(A<0,255,A).astype("u1").tobytes()+fl.astype("u1").tobytes())
 np.savez_compressed("fields.npz",floor=H.astype('f4'),cover=K2,zone=A,names=names,C=C,R=R,St=St.astype('f4'),near=near.astype('f4')); print("plan",n,"floor m2",W.sum()*C*C,os.path.getsize(O_))
 # ---- floor as drawn: one sheet, stairs left out, a ledge gives an upper and a lower sheet

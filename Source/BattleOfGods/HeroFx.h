@@ -19,7 +19,7 @@ struct FFxTrail { struct FPt { FVector P, F; float T, S; }; TArray<FPt> Path; FV
 struct FFxSwirl { FVector C, Ax; float Age = 0, Life = .5f, R0 = 100, R1 = 10, H0 = 0, H1 = 100, Turns = 1, Wide = 8, Seed = 0, Len = .5f; int32 N = 5; uint8 Pal = 0; TWeakObjectPtr<class AHeroCharacter> On; uint8 Where = 0; };        // Where: 0 middle, 1 spear point, 2 right hand, 3 left hand, 4 feet, 5 over his head
 /** ribbons flung out from a point along curved paths */
 struct FFxBloom { FVector C, Ax; float Age = 0, Life = .5f, R = 300, Wide = 14, Up = .4f, Curl = .6f, Seed = 0, Cone = 1.f; int32 N = 10; uint8 Pal = 0; };
-struct FFxMark { FVector N = FVector::UpVector; FVector P; float R = 100, Age = 0, Life = 1, Yaw = 0, Seed = 0, In = .15f; uint8 Kind = 0, Pal = 0; bool bHold = false; float Fill = -1.f; int32 Id = 0; bool bFree = false; FVector X = FVector::ForwardVector, Y = FVector::RightVector; };        // bFree: hangs in the air facing any way
+struct FFxMark { FVector N = FVector::UpVector; FVector P; float R = 100, Age = 0, Life = 1, Yaw = 0, Seed = 0, In = .15f; uint8 Kind = 0, Pal = 0; bool bHold = false; float Fill = -1.f; int32 Id = 0; bool bFree = false; FVector X = FVector::ForwardVector, Y = FVector::RightVector; TArray<float> H; FVector LaidAt = FVector(1e9); bool bFlat = true; };        // H: how far the floor under it is above or below its middle. bFree: hangs in the air facing any way
 struct FFxZap { TArray<FVector> P; float Age = 0, Life = .3f, Wide = 6, Seed = 0; uint8 Pal = PalVolt; };
 
 struct FFxSolid
@@ -67,6 +67,7 @@ private:
 	TSharedPtr<struct FStreamableHandle> Held; bool bAll = false; void Fetch(); int32 Make(uint8 Mesh); void Stock(); int32 StockAt = 0; FSheetRef Q[4]; FSheetData& On(int32 i);
 	void Strip(const TArray<FVector>& P, const TArray<float>& W, const TArray<FLinearColor>& Col, const TArray<float>& U, float Alpha, const TArray<FVector>* Lie = nullptr);
 	void Card(int32 Sec, const FVector& P, const FVector& X, const FVector& Y, const FLinearColor& C, const FVector2D& B);
+	static constexpr int32 LayN = 12; void Lay(FFxMark& M, const FVector& X, const FVector& Y, float R); void Rug(const FFxMark& M, const FVector& X, const FVector& Y, float Rr, const FLinearColor& C, const FVector2D& B);
 	void DrawTrail(FFxTrail& T); void DrawSwirl(FFxSwirl& S); void DrawBloom(FFxBloom& B); void DrawZap(FFxZap& Z); void MoveSolids(float Dt);
 	static FLinearColor Col(float Age, float Kind, float Seed, uint8 Pal) { return FLinearColor(FMath::Clamp(Age, 0.f, 1.f), Kind, FMath::Frac(Seed), (Pal + .5f)/16.f); }
 	UPROPERTY() TArray<TObjectPtr<UHeroSheet>> Sheet; UPROPERTY() TArray<TObjectPtr<UMaterialInterface>> Mats; UPROPERTY() TArray<TObjectPtr<UStaticMesh>> Meshes; UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Bodies; UPROPERTY() TArray<TObjectPtr<UMaterialInstanceDynamic>> Mids; UPROPERTY() TArray<TObjectPtr<UPointLightComponent>> Lamps; UPROPERTY() TMap<FName, TObjectPtr<USoundBase>> Sounds; UPROPERTY() TObjectPtr<USoundAttenuation> Range;

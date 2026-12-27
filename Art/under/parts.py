@@ -84,6 +84,50 @@ def g_arch():
     b=Bl(12)
     for q in D["gates"]: gate(b,*q)
     b.done("SM_U_Arches",m="UArch",dist=2.2)
+def g_start():
+    """the gate houses on the steps: three ways through, a tall wall over them so nobody sees into the other start, and the bronze doors that go up into it"""
+    class PL: STARTS=[(-86.25,3.36),(78.6,3.36)]; WAYS=(-7.9,0.,7.9); WAY=3.15; HOUSE=13.2     # as in plan.py
+    b=Bl(77); r=PL.WAY; sp=2.9; top=PL.HOUSE; dep=1.9; k=(RIM-.62-PL.STARTS[0][1]-sp-.24)/r; E=13.3
+    for cy,z in PL.STARTS:
+        put=lambda u0,u1,z0,z1,d,j=0:b.box(u0,cy-d/2,u1,cy+d/2,z0,z1,j); P=[(-E,-7.9-r),(-7.9+r,-r),(r,7.9-r),(7.9+r,E)]
+        for u0,u1 in P:
+            put(u0-.12,u1+.12,z-1.5,z+.55,dep+.5); put(u0-.05,u1+.05,z+.55,z+.72,dep+.3); [put(u0,u1,z+.72+(sp-.72)*i/2,z+.72+(sp-.72)*(i+1)/2-.006,dep,.004) for i in range(2)]; put(u0-.12,u1+.12,z+sp,z+sp+.24,dep+.34)
+        for c in PL.WAYS:
+            m=len(b.V); vous(b,c,cy,r,.72,dep+.14,"y",z+sp+.24,11,key=1); b.V[m:]=[(x,y,z+sp+.24+(v-z-sp-.24)*k) for x,y,v in b.V[m:]]
+        zz=z+sp+.24; ch=.70; row=0
+        while zz<top-1.2:
+            z1=min(top-1.1,zz+ch); vv=(zz-z-sp-.24)/k; a=math.sqrt(max(0,(r+.66)**2-vv**2)) if vv<r+.66 else 0; ed=[-E]+[q for c in PL.WAYS for q in (c-a,c+a)]+[E] if a>.2 else [-E,E]
+            for u0,u1 in zip(ed[::2],ed[1::2]):
+                if u1-u0<.12: continue
+                q=max(1,round((u1-u0)/2.1)); of=.5 if row%2 and q>1 else 0; cut=[u0]+[u0+(u1-u0)*(i+of)/q for i in range(0 if of else 1,q)]+[u1]; [put(s0,s1-.008,zz,z1-.006,dep-.08,.004) for s0,s1 in zip(cut[:-1],cut[1:])]
+            zz=z1; row+=1
+        # a string course where the ground outside is, a cornice in two steps, and a low block over the middle way
+        for h0,h1,d in ((RIM+.25,RIM+.55,dep+.42),(top-1.1,top-.78,dep+.30),(top-.78,top-.36,dep+.62)): q=11; [put(-E-.15+(2*E+.3)*i/q,-E-.15+(2*E+.3)*(i+1)/q-.008,h0,h1,d,.003) for i in range(q)]
+        for u0,u1,h1 in ((-E,-10.2,top+.55),(10.2,E,top+.55),(-4.2,4.2,top+.35),(-2.9,2.9,top+1.15)): put(u0,u1,top-.36,h1,dep+.1)
+        for u0,u1,h1 in ((-E-.12,-10.05,top+.75),(10.05,E+.12,top+.75),(-3.05,3.05,top+1.35)): put(u0,u1,h1-.2,h1,dep+.36)
+        for u in (-11.9,-3.95,3.95,11.9):          # flat piers up the wall, standing on the ones below
+            for sd in (-1,1): y0,y1=sorted((cy+sd*(dep/2-.1),cy+sd*(dep/2+.17))); b.box(u-.62,y0,u+.62,y1,RIM+.55,top-1.1); b.box(u-.74,*sorted((cy+sd*(dep/2-.1),cy+sd*(dep/2+.24)))[:1],u+.74,sorted((cy+sd*(dep/2-.1),cy+sd*(dep/2+.24)))[1],top-1.42,top-1.1)
+    s=b.done("t",m="UArch",bev=.04,rays=12,dist=2.2,keep=True); g=[]
+    # bronze: a shield on the wall over each way, plain rings and a boss, both sides
+    prof=[(1.22,0.),(1.22,.10),(1.14,.17),(1.03,.17),(.98,.10),(.80,.12),(.52,.20),(.47,.27),(.36,.27),(.33,.24),(.22,.34),(.09,.40),(0,.41)]
+    for cy,z in PL.STARTS:
+        for c in PL.WAYS:
+            for sd in (-1,1):
+                o=lathe("g",prof,56); f=1.15 if c==0 else .92; o.rotation_euler=(math.radians(90 if sd<0 else -90),0,0); o.scale=(f,f,1); o.location=(c,cy+sd*(dep/2-.05),10.75); bpy.context.view_layer.objects.active=o; [x.select_set(x==o) for x in bpy.data.objects]; bpy.ops.object.transform_apply(location=True,rotation=True,scale=True); [setattr(p,"use_smooth",True) for p in o.data.polygons]; g.append(o)
+    g=join(g,"sh"); g.data.materials.clear(); g.data.materials.append(mat("UBronze",(.5,.3,.1))); bm=bmesh.new(); bm.from_mesh(g.data); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(g.data); bm.free(); g=fin_(g,"sh",None,12,.4,True); outu(join([s,g],"SM_U_Start"))
+    # the doors of one house, all three, foot at 0,0,0
+    b=Bl(78); H=5.0; st=[]
+    for c in PL.WAYS:
+        n=7; L=2*r+.3; w=L/n; x0=c-L/2
+        for i in range(n+1): u=x0+w*i; b.box(u-.09,-.13,u+.09,.13,-.35,H)
+        for zz in (-.1,1.05,2.2,3.35,4.5): b.box(x0,-.17,x0+L,.17,zz,zz+.24)
+        for i in range(n): u=x0+w*(i+.5); b.box(u-.045,-.06,u+.045,.06,-.42,H)
+        for i in range(n+1):
+            for zz in (1.17,2.32,3.47):
+                for sg in (-1,1): st.append((x0+w*i,sg*.17,zz))
+    o=b.done("SM_U_GateS",m="UBronze",bev=.018,seg=1,rays=10,dist=.5,keep=True); q=[]
+    for u,y,zz in st: bpy.ops.mesh.primitive_uv_sphere_add(radius=.085,segments=10,ring_count=6,location=(u,y,zz)); q.append(bpy.context.object); q[-1].data.materials.append(mat("Gold",(.8,.5,.1)))
+    q=join(q,"st"); [setattr(p,"use_smooth",True) for p in q.data.polygons]; bake_masks(q,6,.2); outu(join([o,q],"SM_U_GateS"))
 def g_ribs():
     b=Bl(21); y0=-9.
     for y,a,c in ((21.5,0,1),(13.5,0,1),(5.5,0,.60),(-2.5,0,.26),(-2.5,.80,1),(-10,.87,1),(5.5,.93,1)):

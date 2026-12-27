@@ -11,6 +11,7 @@
 #include "Engine/NetDriver.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameSession.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "Misc/CommandLine.h"
@@ -31,7 +32,7 @@ void AHeroCharacter::EndPlay(const EEndPlayReason::Type Why) { if (Why == EEndPl
 FString AHeroCharacter::Called() const { if (Here()) return TEXT("You"); if (bPuppet) return Nick; const APlayerState* P = GetPlayerState(); return P ? P->GetPlayerName() : FString(TEXT("Player")); }
 
 // ---------------------------------------------------------------- where he is
-uint8 AHeroCharacter::KeyBits() const { return (KeyDown(EKeys::W) ? 1 : 0) | (KeyDown(EKeys::S) ? 2 : 0) | (KeyDown(EKeys::A) ? 4 : 0) | (KeyDown(EKeys::D) ? 8 : 0) | (KeyDown(EKeys::RightMouseButton) ? 16 : 0) | (KeyDown(EKeys::LeftControl) || KeyDown(EKeys::C) ? 32 : 0); }
+uint16 AHeroCharacter::KeyBits() const { return (Sliding() ? 64 : 0) | (Walling() ? 128 : 0) | (KeyDown(EKeys::F) ? 256 : 0) | (bRun ? 512 : 0) | (KeyDown(EKeys::W) ? 1 : 0) | (KeyDown(EKeys::S) ? 2 : 0) | (KeyDown(EKeys::A) ? 4 : 0) | (KeyDown(EKeys::D) ? 8 : 0) | (KeyDown(EKeys::RightMouseButton) ? 16 : 0) | (KeyDown(EKeys::LeftControl) || KeyDown(EKeys::C) ? 32 : 0); }
 void AHeroCharacter::SendSync()
 {
 	const double N = FPlatformTime::Seconds(); if (N - SentAt < 1./62.) return; SentAt = N; const FRotator R = GetControlRotation(); FHeroSync S; S.Feet = Spot(4); S.Vel = GetVelocity(); S.Eye = AimEye; S.Mark = Magic ? Magic->MarkOf(this) : FVector::ZeroVector; S.Yaw = FRotator::CompressAxisToShort(R.Yaw); S.Pitch = FRotator::CompressAxisToShort(R.Pitch); S.At = Ms(); S.Keys = KeyBits(); S.Mode = uint8(GetCharacterMovement()->MovementMode);
@@ -65,7 +66,7 @@ void AHeroCharacter::MultiDeed_Implementation(const FHeroDeed& D) { if (Far()) D
 void AHeroCharacter::Run(const FHeroDeed& D)
 {
 	if (bDown) return; FarRot = Turn(D.Yaw, D.Pitch); AimEye = D.Eye; HoldTill = FPlatformTime::Seconds() + .03;
-	switch (D.Kind) { case DJab: DoCast(FMath::Min(int32(D.Arg), 3)); bBoltDue = false; break; case DBolt: if (Magic) Magic->Bolt(this, FMath::Min(int32(D.Arg), 3)); break; case DSpell: Invoke(D.Arg); break; case DClick: if (Magic) Magic->Click(this, D.Arg > 0); break; case DDash: GoDash(D.Way); break; case DRope: TetherWho = D.Who; break; case DHot: Overheat(); break; case DToss: TossFx(); break; }
+	switch (D.Kind) { case DJab: DoCast(FMath::Min(int32(D.Arg), 3)); bBoltDue = false; break; case DBolt: if (Magic) Magic->Bolt(this, FMath::Min(int32(D.Arg), 3)); break; case DSpell: Invoke(D.Arg); break; case DClick: if (Magic) Magic->WayOf(this, D.Way); if (Magic) { if (D.Arg == 2) Magic->Drop(this); else Magic->Click(this, D.Arg > 0); } break; case DDash: GoDash(D.Way); break; case DRope: TetherWho = D.Who; break; case DHot: Overheat(); break; case DToss: TossFx(); break; }
 }
 
 // ---------------------------------------------------------------- blows. Only the host ever settles one
@@ -88,7 +89,7 @@ void AHeroCharacter::MultiRise_Implementation(FVector_NetQuantize At, float Yaw)
 void AHeroCharacter::ClientPlace_Implementation(FVector_NetQuantize At, float Yaw) { PlaceAt(At, Yaw); }
 
 // ---------------------------------------------------------------- the host's side of people coming in
-void AHeroCharacter::ServerSide_Implementation(AHeroCharacter* Who) { if (Who && bWait && Who->bWait && (Who == this || IsLocallyControlled())) { Who->Team ^= 1; Who->ForceNetUpdate(); } }
+void AHeroCharacter::ServerSide_Implementation(AHeroCharacter* Who) { if (Who && bWait && Who->bWait && (Who == this || IsLocallyControlled())) { int32 n = 0; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) n += !I->bPuppet && I->bWait && (I->Team & 1) != (Who->Team & 1); if (n >= PerSide) return; Who->Team ^= 1; Who->ForceNetUpdate(); } }
 void AHeroMode::PostLogin(APlayerController* C) { Count++; ChangeName(C, FString::Printf(TEXT("Player %d"), Count), false); Super::PostLogin(C); }
 // somebody leaves in the middle of a match: a bot takes his place, if the sides are to be kept even
 void AHeroMode::Logout(AController* C)
@@ -99,7 +100,7 @@ void AHeroMode::RestartPlayer(AController* C) { Super::RestartPlayer(C); if (Get
 // two sides, forty metres apart, looking at each other
 void AHeroMode::Seat(AHeroCharacter* H, bool bNew)
 {
-	int32 N[2] = {}; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (*I != H && !I->bPuppet) N[I->Team & 1]++; H->Code = Code; if (bNew) H->Team = N[1] < N[0] ? 1 : 0; if (bWaiting && bNew) { H->bWait = true; UE_LOG(LogTemp, Display, TEXT("HERO net: %s waits in the lobby, side %d"), *H->GetName(), H->Team); return; } FVector At = AHeroState::Seat(H->Team ? 1 : 0, N[H->Team & 1], 5, H->GetActorLocation().Z); if (AHeroState::Of(this)[RFill]) for (TActorIterator<AHeroFoe> I(GetWorld()); I; ++I) if (I->Team == H->Team) { At = I->Home; AHeroFoe* X = *I; if (X->GetController()) X->GetController()->Destroy(); X->Destroy(); break; }        // a bot was keeping his place
+	int32 N[2] = {}; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (*I != H && !I->bPuppet) N[I->Team & 1]++; H->Code = Code; if (bNew) H->Team = N[1] < N[0] ? 1 : 0; if (bWaiting && bNew) { H->bWait = true; UE_LOG(LogTemp, Display, TEXT("HERO net: %s waits in the lobby, side %d"), *H->GetName(), H->Team); return; } FVector At = AHeroState::Seat(H->Team ? 1 : 0, N[H->Team & 1], PerSide, H->GetActorLocation().Z); if (AHeroState::Of(this)[RFill]) for (TActorIterator<AHeroFoe> I(GetWorld()); I; ++I) if (I->Team == H->Team) { At = I->Home; AHeroFoe* X = *I; if (X->GetController()) X->GetController()->Destroy(); X->Destroy(); break; }        // a bot was keeping his place
 	H->PlaceAt(At, H->Team ? 180.f : 0.f); H->ClientPlace(At, H->Team ? 180.f : 0.f); UE_LOG(LogTemp, Display, TEXT("HERO net: %s joins side %d"), *H->GetName(), H->Team);
 }
 // everybody out of the lobby and into the arena at once
@@ -114,7 +115,7 @@ void AHeroMode::Regroup()
 }
 bool AHeroMode::OpenArena(const FString& NewCode, bool bLobby)
 {
-	UWorld* W = GetWorld(); if (GetNetMode() != NM_Standalone) return true; FURL U = W->URL; U.Port = Port; U.AddOption(TEXT("listen")); if (!FHeroOnline::Get().Ready()) U.AddOption(TEXT("bUseIPSockets")); Code = NewCode; bWaiting = bLobby; if (!W->Listen(U)) return false;
+	UWorld* W = GetWorld(); if (GetNetMode() != NM_Standalone) return true; FURL U = W->URL; U.Port = Port; U.AddOption(TEXT("listen")); if (!FHeroOnline::Get().Ready()) U.AddOption(TEXT("bUseIPSockets")); Code = NewCode; bWaiting = bLobby; if (!W->Listen(U)) return false; if (GameSession) { int32 Mx = PerSide*2; FParse::Value(FCommandLine::Get(), TEXT("MaxIn="), Mx); GameSession->MaxPlayers = Mx; }
 	AHeroFoe::Dismiss(W); if (const APlayerController* PC = W->GetFirstPlayerController()) if (AHeroCharacter* H = Cast<AHeroCharacter>(PC->GetPawn())) { H->Health = 100.f; H->bFoes = true; Seat(H, true); if (!bLobby) if (AHeroState* St = GetGameState<AHeroState>()) St->Open(); } UE_LOG(LogTemp, Display, TEXT("HERO net: arena open on port %d"), W->URL.Port); return true;
 }
 
@@ -128,6 +129,16 @@ void AHeroCharacter::Bot(float Dt)
 	float Lim = 60.f; FParse::Value(FCommandLine::Get(), TEXT("BotSecs="), Lim); if (T > Lim) FPlatformMisc::RequestExit(false); if (!O || !Controller || bWait) return;
 	const FVector D = O->GetActorLocation() + FVector(0, 0, 10) - AimEye; Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), D.Rotation(), Dt, 14.f)); const float Ds = float(FVector::Dist2D(O->GetActorLocation(), GetActorLocation())); if (Ds > 800) Held.Add(EKeys::W); else if (Ds < 350) Held.Add(EKeys::S); Held.Add(FMath::Fmod(t, 3.f) < 1.5f ? EKeys::A : EKeys::D);
 	const float c = FMath::Fmod(t, 6.f); if (c > 4.4f && c < 5.4f && Act < 0) Held.Add(EKeys::RightMouseButton); if (int32(t/4.f) != Dn) { Dn = int32(t/4.f); DashWant = Clock; } if (FMath::Fmod(t, 7.f) < .03f) JumpWant = Clock;
+	if (const AHeroState* Gs = AHeroState::Get(this); Gs && Gs->Rules.Spear())
+	{
+		// the new way: each of the four in turn, first tapped and then held; and the host lights a fire once, so that both screens can be compared
+		static int32 Es = 0, Fs = 0; static float Up_ = 0.f; if (Magic && Magic->Gathers(this)) { if (T > Up_) Magic->Click(this, false); else Held.Add(EKeys::LeftMouseButton); } else if (T > SpAt && Act < 0) { for (float& w : ElemCd) w = 0.f; if (Wield(Es%4)) { Held.Add(EKeys::LeftMouseButton); Up_ = T + (Es/4%2 ? .05f : 1.25f); UE_LOG(LogTemp, Display, TEXT("NETCAST %s %d %s"), *Called(), Es%4, Es/4%2 ? TEXT("tapped") : TEXT("held")); Es++; SpAt = T + 3.4f; } } else if (Act < 0 && T < SpAt - 1.2f) Bolt();
+		if (bHost && Gs->Rules.Flame() && Gs->Stage == SFight && Gs->Lead() <= 0.f && !Fs && T > 34.f) { Fs = 1; AHeroState* G2 = const_cast<AHeroState*>(Gs); const float n = float(G2->GetServerWorldTimeSeconds()); G2->Bearer = nullptr; G2->LitAt = 0; G2->LitT = n; G2->BurnBy = G2->Till = n + 25.f; }
+		static int32 L0 = -9, E0 = -9; if (Gs->LitAt != L0 || Gs->FireEnd != E0) { L0 = Gs->LitAt; E0 = Gs->FireEnd; UE_LOG(LogTemp, Display, TEXT("NETFIRE lit at %d, %.1f s left, end %d, stage %d, points %d to %d"), L0, Gs->BurnLeft(), E0, int32(Gs->Stage), Gs->Points[0], Gs->Points[1]); }
+		static TMap<FString, int32> A0; if (Magic) for (AHeroCharacter* H : Magic->All) if (H && H != this) { int32& a = A0.FindOrAdd(H->Called(), -1); const int32 b = H->Act*10 + (H->bBeam ? 1 : 0); if (a != b) { a = b; if (H->Act >= CSun) UE_LOG(LogTemp, Display, TEXT("NETSEES %s %d %s"), *H->Called(), H->Act - CSun, H->bBeam ? TEXT("beam") : TEXT("-")); } }
+		return;
+	}
 	if (T > SpAt && !IsBusy() && Act < 0) { static const int32 L[33] = { CFlame, CIce, CWall, CSnap, CVolley, CTether, CSteal, CBronze, CStill, CFist, CFlip, CSanc, CEye, CSmoke, CRenew, CCry, CCage, CMirror, CLight, CArrow, CQuake, CPrints, CBlades, CLash, CRecall, CThunder, CChariot, CSerpent, CWave, CBrand, CHands, CStar, CStatue }; int32 One = -1; FParse::Value(FCommandLine::Get(), TEXT("BotSpell="), One); if (Invoke(One >= 0 ? One : L[(Sp + (bHost ? 0 : 7))%33])) { Sp++; SpAt = T + 3.6f; bCk = false; } } else if (Act >= 0 && ActGo > 1.0f && !bCk && Magic) { bCk = true; Magic->Click(this, Act == CTether || Act == CRecall || Act == CBlades); } else if (Act < 0 && c < 3.8f) Bolt();
 }
+void AHeroCharacter::ServerReady_Implementation() { if (AHeroState* S = AHeroState::Get(this)) S->Set_(this); }
 void AHeroCharacter::ServerLetGo_Implementation() { if (AHeroState* S = AHeroState::Get(this)) S->LetGo(this); }

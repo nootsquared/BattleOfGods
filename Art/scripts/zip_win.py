@@ -1,20 +1,24 @@
 """the download for Windows: the packaged game without build leftovers, plus a short note"""
 import zipfile, os
 S=r"C:\BattleOfGods\Dist\Shipping\Windows"; O=r"C:\BattleOfGods\Dist\BattleOfGods-Windows.zip"; n=0
-NOTE="""BATTLE OF GODS (test build)
+NOTE="""BATTLE OF GODS
 
 1. Unzip the whole folder.
 2. Open BattleOfGods.exe.
-   Windows may say it does not know this app, because the game is not signed yet. Choose More info, then Run anyway.
-   The first time you host, Windows asks about the network. Allow private networks.
+   Windows may say it does not know this app, because the game is not signed. Choose More info, then Run anyway.
+   The first time you host or play a quick match, Windows asks about the network. Allow private networks.
 
-PLAY TOGETHER
-Press Play. Host shows a five-letter code. Friends press Play, Join with code, and type it. Or they open Nearby lobbies and click yours.
-Everyone needs the same version of the game.
+HOW IT WORKS
+Two against two. Last side standing takes the round, first to 5 points wins.
+Solo: you and bots.
+Online, Quick match: whoever is on, bots take the empty places.
+Online, Custom game: Host shows a five letter code. Friends choose Custom game, Join with code, and type it.
+Everyone needs the same version of the game. In this version quick match and codes work between people on the same network.
 
 CONTROLS
-WASD move, mouse aims, left click strikes, right click shield, Shift dash, Space jump
-Scroll picks a spell and E casts it, or press 1 to 4. Q is the ultimate.
+WASD move, mouse aims, left click strikes, right click shield, Shift dash, Space jump, Ctrl crouch
+Scroll picks a spell and E casts it, or press 1 to 4. Q is the Divine Arrow, once you have done enough damage.
+B changes your spells between rounds. Tab shows the score, M the map.
 """
 with zipfile.ZipFile(O,"w",zipfile.ZIP_DEFLATED,compresslevel=3) as z:
     z.writestr("Battle of Gods/READ ME.txt",NOTE.replace("\n","\r\n")); z.write(r"C:\BattleOfGods\CREDITS.md","Battle of Gods/CREDITS.txt")

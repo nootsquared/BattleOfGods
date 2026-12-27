@@ -36,7 +36,7 @@ namespace
 // ---------------------------------------------------------------- small tools
 uint8 AHeroMagic::Force(int32 C)
 {
-	static const uint8 L[CastN] = { KFire, KAir, KStone, KStone, KFrost, KRope, KStorm, KStone, KLight, KLight, KLight, KFire, KAsh, KNone, KOrder, KSight, KLight, KRope, KLight, KLight, KBlood, KStone, KOrder, KOrder, KSight, KSight, KCry, KSight, KOrder, KUp, KStill, KLight, KFire, KStone, KStorm, KLight, KStone, KWater, KFire, KStone, KFire, KStone }; return C >= 0 && C < CastN ? L[C] : KNone;
+	static const uint8 L[CastN] = { KFire, KAir, KStone, KStone, KFrost, KRope, KStorm, KStone, KLight, KLight, KLight, KFire, KAsh, KNone, KOrder, KSight, KLight, KRope, KLight, KLight, KBlood, KStone, KOrder, KOrder, KSight, KSight, KCry, KSight, KOrder, KUp, KStill, KLight, KFire, KStone, KStorm, KLight, KStone, KWater, KFire, KStone, KFire, KStone, KFire, KFrost, KStorm, KStone }; return C >= 0 && C < CastN ? L[C] : KNone;
 }
 bool AHeroMagic::InZone(int32 Cast, const FVector& P, int32 NotTeam, float Grow) const { for (const FZone& Z : Zones) if (Z.Cast == Cast && !Z.bPop && Z.Team != NotTeam && FVector::Dist2D(Z.P, P) < Z.R + Grow) return true; return false; }
 /** how many blows are on their way to him within this time, and whether one of them is a real spell */
@@ -50,7 +50,7 @@ AHeroCharacter* AHeroMagic::Mate(const AHeroCharacter* H, float Range) const
 }
 void AHeroMagic::Heal(AHeroCharacter* By, AHeroCharacter* Who, float Amt)
 {
-	if (!Who || Who->bDown || Amt <= 0.f) return; const float Room = 100.f - Who->Health; if (!Who->Net()) Who->GetWell(Amt); else if (By && By->Owns()) { if (By->HasAuthority()) Who->GetWell(Amt); else By->ServerMend(Who, Amt); }
+	if (!Who || Who->bDown || Amt <= 0.f) return; if (By) Amt *= By->Ru().Mend(By->Act >= 0 ? By->Act : CSteal); const float Room = 100.f - Who->Health; if (!Who->Net()) Who->GetWell(Amt); else if (By && By->Owns()) { if (By->HasAuthority()) Who->GetWell(Amt); else By->ServerMend(Who, Amt); }
 	if (Room > .5f) { if (AHeroHUD* U = Screen(By)) U->Healed(Who, FMath::Min(Amt, Room)); if (Who != By) if (AHeroHUD* U = Screen(Who)) U->Healed(Who, FMath::Min(Amt, Room)); }
 }
 FTransform AHeroMagic::ShieldAt(const AHeroCharacter* H, bool) const
@@ -144,7 +144,7 @@ void AHeroMagic::Ignite(const FVector& P, float Rad, AHeroCharacter* By, float W
 }
 void AHeroMagic::React(uint8 K, AHeroCharacter* By, const FVector& P, float Rad)
 {
-	if (K == KNone) return; WrathTouch(K, By, P, Rad); 
+	if (K == KNone) return; if (K == KFire || K == KFrost) if (AHeroState* St_ = AHeroState::Get(this)) St_->Fan(K, P, Rad); WrathTouch(K, By, P, Rad); 
 	// the stream of Barrow: frost closes it over and holds whoever stands in it, lightning runs along it
 	if (FBarrow::bOn && (K == KFrost || K == KStorm)) [&]{
 	auto Wet = [](const FVector& Q) { return FBarrow::Water(FVector(Q.X, Q.Y, FBarrow::Z0 - 150.)); }; FVector C = P; bool bHit = Wet(P); for (int i = 0; i < 12 && !bHit; i++) { C = P + Ring(i*.5236f)*FMath::Min(Rad*.7f, 420.f); bHit = Wet(C); } if (!bHit) return; const uint8 Tm = By ? By->Team : 9; const bool bIce = K == KFrost; const float L = bIce ? 700.f : 1700.f; C.Z = FBarrow::Z0 - 172.;
@@ -293,7 +293,7 @@ void AHeroMagic::BoonGo(FCaster& C)
 	case CCry:
 	{
 		Fx->Say(TEXT("CryGo"), P, 1.f); H->Echo(1.f); H->Shock(P, 1.f); H->Rush = .8f; H->KickCam(-50); H->Yell = .8f; Fx->Shake(P, .55f, 2600); for (int i = 0; i < 4; i++) After(i*.11f, [this, Ft, i] { Fx->Mark(GWave, i%2 ? PalSand : PalFire, Ft, 3800.f - 500.f*i, 1.05f); Fx->Dust(Ft, 200.f + 260.f*i, 16, 1900, 130, PalSand, 1.4f, 30); }); Fx->Shell(Ball, PalSand, P, FVector(.5f), FVector(20.f, 20.f, 9.f), .55f); Fx->Bloom(PalFire, P + Up*50., 420, .5f, 16, 16, .1f, .5f, F, .7f); React(KCry, H, Ft, 2400);
-		for (AHeroCharacter* O : All) if (O && O->Team != Tm && !O->bDown) { const float d = float(FVector::Dist(O->GetActorLocation(), P)); if (d > 3800) continue; After(.05f + d/5200.f, [this, O, H] { if (!IsValid(O) || !IsValid(H) || O->bDown) return; O->Seen = 4.f; const FVector q = O->GetActorLocation(); Fx->Say(TEXT("EyeFind"), q, .9f, .8f); Fx->Sparks(q, Flat(q - H->GetActorLocation()), 16, 500, 160, PalFire, 1.f, .5f); O->Echo(.8f); if (O->Act >= 0 && O->ActGo < 0 && O->Act != CArrow) { FHeroHit Q; Q.Damage = 0; Q.From = H->GetActorLocation(); Q.Stun = .30f; Q.bNoBlock = true; Q.bCast = false; Q.Cast = CCry; Q.By = H; Q.Pal = PalFire; Q.Push = Flat(q - Q.From)*260.; Strike(O, Q); } }); } break;
+		for (AHeroCharacter* O : All) if (O && O->Team != Tm && !O->bDown) { const float d = float(FVector::Dist(O->GetActorLocation(), P)); if (d > 3800) continue; After(.05f + d/5200.f, [this, O, H] { if (!IsValid(O) || !IsValid(H) || O->bDown) return; O->Seen = 4.f; const FVector q = O->GetActorLocation(); Fx->Say(TEXT("EyeFind"), q, .9f, .8f); Fx->Sparks(q, Flat(q - H->GetActorLocation()), 16, 500, 160, PalFire, 1.f, .5f); O->Echo(.8f); { FHeroHit Q; Q.Damage = 0; Q.From = H->GetActorLocation(); Q.bNoBlock = true; Q.bCast = false; Q.Cast = CCry; Q.By = H; Q.Pal = PalFire; Q.Push = Flat(q - Q.From)*260.; Strike(O, Q); } }); } break;
 	}
 	case CBorrow: { AHeroCharacter* W = Aim(H, 7000, 500).Who; if (!W) { float Bd = 1e9f; for (AHeroCharacter* O : All) if (O && O->Team != Tm && !O->bDown) { const float d = float(FVector::Dist(O->GetActorLocation(), P)); if (d < Bd) { Bd = d; W = O; } } } Pick(W); if (H->Here() && !W) { if (AHeroHUD* U = Screen(H)) U->Refund(CBorrow); C.T = 99; break; } H->Ln.Blink = 1.f; if (H->Here()) C.Loop = Fx->Say(TEXT("BorrowGo"), P, 1.f, 1.f, H->GetRootComponent()); Fx->Bloom(PalBlue, H->Spot(5) - Up*30., 130, .4f, 9, 7, .2f, 1.4f); break; }
 	case CCage: Pick(Aim(H, 2300, 170).Who); if (H->Here() && !H->TetherWho) { if (AHeroHUD* U = Screen(H)) U->Refund(CCage); Fx->Say(TEXT("Clash"), H->Spot(3), .5f, 1.2f); C.T = 99; break; } H->KickCam(-30); break;
@@ -337,7 +337,7 @@ bool AHeroMagic::BoonHold(FCaster& C, float Dt)
 	{
 		static const float Bt[4] = { .10f, .68f, 1.22f, 1.72f }, Am[4] = { 4.f, 7.f, 12.f, 22.f }; const float u = C.T/2.2f; for (int r = 0; r < 4; r++) { TArray<FVector> Q; TArray<float> W; const float Hi = 20.f + 190.f*Sm(0.f, 1.f, u); for (int i = 0; i <= 34; i++) { const float s = i/34.f, a = s*8.5f + r*1.571f - Clock*(3.f + 5.f*u), Rr = FMath::Lerp(62.f, 26.f, s)*(1.f + .10f*H->Ln.Beat); Q.Add(Ft + Ring(a)*Rr + Up*(4.f + Hi*s)); W.Add((r%2 ? 2.2f : 7.f)*FMath::Sin(PI*FMath::Min(s*.95f + .05f, 1.f))*(.5f + .8f*u)); } Fx->Line(Q, W, r%2 ? PalLight : PalGold, r%2 ? 1.f : .5f, .22f); }
 		if (C.N < 4 && C.T > Bt[C.N]) { const int32 k = C.N++; Heal(H, H, Am[k]); H->Ln.Beat = 1.f; H->Skin(PalGold, .35f + .2f*k, .16f); Fx->Swirl(PalGold, Ft, 210 + 40*k, 30, 2, 60 + 40*k, .5f, 7 + 2*k, .8f, 8 + 2*k); Fx->Mark(GWave, PalGold, Ft, 180 + 70*k, .5f); Fx->Lamp(P, PalGold, 24 + 22*k, .35f, 800); Fx->Shake(P, .06f + .04f*k, 600); }
-		if (H->SinceHurt < C.T - .02f && H->ByLast() != CBolt && H->ByLast() != CFlame) { Fx->Sparks(P, Up, 20, 300, 300, PalGold, 1.f, .5f); return true; } if (C.T >= 2.2f) { Fx->Say(TEXT("RenewEnd"), P, 1.f); Fx->Shell(Ball, PalGold, P, FVector(.2f), FVector(2.4f), .4f); Fx->Bloom(PalLight, P, 300, .6f, 16, 14, 1.1f, .6f); Fx->Sparks(P, Up, 50, 900, 300, PalLight, 1.5f, 1.f); H->Skin(PalLight, 1.2f, .22f); H->Flash(FLinearColor(1.f, .86f, .5f), .22f); return true; } return false;
+		if (C.T >= 2.2f) { Fx->Say(TEXT("RenewEnd"), P, 1.f); Fx->Shell(Ball, PalGold, P, FVector(.2f), FVector(2.4f), .4f); Fx->Bloom(PalLight, P, 300, .6f, 16, 14, 1.1f, .6f); Fx->Sparks(P, Up, 50, 900, 300, PalLight, 1.5f, 1.f); H->Skin(PalLight, 1.2f, .22f); H->Flash(FLinearColor(1.f, .86f, .5f), .22f); return true; } return false;
 	}
 	case CSteal: break;
 	case CWall:
@@ -360,7 +360,7 @@ bool AHeroMagic::BoonHold(FCaster& C, float Dt)
 	case CBorrow: { AHeroCharacter* W = H->TetherWho; C.Prey = W; if (!W || W->bDown) return true; if (C.T < .1f && W->Here()) W->Ln.Blink = .5f; if (C.T > .3f && H->SinceHurt < .1f) return true; return Spent(C, 4.f); }
 	case CCage:
 	{
-		AHeroCharacter* W = H->TetherWho; if (!C.Prey) { if (W && !C.bShot && C.T > .05f) { C.bShot = true; FHeroHit Q; Q.Damage = 3; Q.From = H->Spot(3); Q.Cast = CCage; Q.By = H; Q.Pal = PalGold; if (Strike(W, Q) == 2) { C.Prey = W; Stop(W); W->Held_ = true; W->CageT = 3.f; if (!W->Far()) { W->GetCharacterMovement()->StopMovementImmediately(); W->GetCharacterMovement()->SetMovementMode(MOVE_Flying); } const FVector q = W->GetActorLocation(); FZone& Z = Zone(CCage, H, q, 100, 9.f); C.Zn = Z.Id; for (int i = 0; i < 6; i++) Z.Got.Add(Fx->Solid(BowLimb, PalGold, q, FVector(.01f), 99, 3)); Fx->Say(TEXT("CageGo"), q, 1.f); Fx->Say(TEXT("CageHold"), q, .9f, 1.f, W->GetRootComponent(), .3f); Fx->Mark(GCrack, PalGold, q, 260, 3.6f, .06f); Fx->Mark(GWave, PalSand, q, 360, .5f); Fx->Dust(Floor(q), 90, 16, 700, 120, PalSand, 1.3f, 60); Fx->Bloom(PalGold, q, 260, .4f, 16, 13, .1f, 1.f); Fx->Shake(q, .45f, 1700); W->Ln.Press = 1.f; W->Shock(q, .9f); C.T = 0; } } if (!C.Prey) return C.T > .30f; }
+		AHeroCharacter* W = H->TetherWho; if (!C.Prey) { if (W && !C.bShot && C.T > .05f) { C.bShot = true; FHeroHit Q; Q.Damage = 3; Q.From = H->Spot(3); Q.Cast = CCage; Q.By = H; Q.Pal = PalGold; if (Strike(W, Q) == 2) { C.Prey = W; W->Held_ = true; W->CageT = 3.f; if (!W->Far()) { W->GetCharacterMovement()->StopMovementImmediately(); W->GetCharacterMovement()->SetMovementMode(MOVE_Flying); } const FVector q = W->GetActorLocation(); FZone& Z = Zone(CCage, H, q, 100, 9.f); C.Zn = Z.Id; for (int i = 0; i < 6; i++) Z.Got.Add(Fx->Solid(BowLimb, PalGold, q, FVector(.01f), 99, 3)); Fx->Say(TEXT("CageGo"), q, 1.f); Fx->Say(TEXT("CageHold"), q, .9f, 1.f, W->GetRootComponent(), .3f); Fx->Mark(GCrack, PalGold, q, 260, 3.6f, .06f); Fx->Mark(GWave, PalSand, q, 360, .5f); Fx->Dust(Floor(q), 90, 16, 700, 120, PalSand, 1.3f, 60); Fx->Bloom(PalGold, q, 260, .4f, 16, 13, .1f, 1.f); Fx->Shake(q, .45f, 1700); W->Ln.Press = 1.f; W->Shock(q, .9f); C.T = 0; } } if (!C.Prey) return C.T > .30f; }
 		W = C.Prey; if (!W || W->bDown) return true; if (!W->Far()) W->GetCharacterMovement()->Velocity = FVector::ZeroVector; W->CageT = FMath::Max(W->CageT, .1f); W->Held_ = true; { TArray<FVector> Q; const FVector A = H->Spot(3), B = W->GetActorLocation() + Up*60.; for (int i = 0; i <= 24; i++) { const float s = i/24.f; Q.Add(FMath::Lerp(A, B, s) - Up*FMath::Sin(s*PI)*18.); } Fx->Rope(Q, 2.2f, PalGold, Clock*4.f); } H->Shiver = .5f; if (C.T > .25f && H->SinceHurt < C.T - .15f) return true; return Spent(C, 3.f);
 	}
 	case CFlip: break;

@@ -9,7 +9,7 @@ public:
 	static FString NewCode(); static FString Clean(const FString& In, int32 Max = 5); static constexpr int32 Len = 5;
 	/** the five ids from Epic's website are in the config, so internet play can work at all */
 	bool Has() const; bool Ready() const { return bReady; } void Wake(); void Sleep();
-	void Open(const FString& Code, int32 Max); void Close(); void Find(const FString& Code, TFunction<void(const FString& Address)> Then); FString Trouble;
+	void Open(const FString& Code, int32 Max); void Close(); void Find(const FString& Code, TFunction<void(const FString& Address)> Then); /** any quick match with a place left: its address and its code, both empty when there is none */ void FindQuick(const TArray<FString>& Not, TFunction<void(const FString& Address, const FString& Code)> Then); /** the host of a quick match says whether there is a place left in it */ void Mark(bool bPlace); FString Trouble;
 private:
-	struct FGuts; TSharedPtr<FGuts> G; bool bReady = false, bAsked = false; double AskAgain = 0.; void Login(); friend struct FHeroOnlineCalls;
+	struct FGuts; TSharedPtr<FGuts> G; bool bReady = false, bAsked = false; double AskAgain = 0.; void Login(); void Search(const char* Key, const FString& What, int32 Most, TFunction<void(const FString&, const FString&)> Then); friend struct FHeroOnlineCalls;
 };

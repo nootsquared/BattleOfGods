@@ -38,7 +38,7 @@ Every outside source used in the Colosseum, and its licence. Everything else (ar
 | Eagles | 832476, Bald Eagle calls | Kinoton |
 
 - **Barlow Condensed** (interface font): SIL Open Font License 1.1. Licence texts are in `Content/UI/Fonts/`.
-- **Cast symbols:** game-icons.net, by Lorc and Delapouite, Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). Recoloured. This credit must also appear in the game's credits screen.
+- **Cast symbols:** game-icons.net, by Lorc and Delapouite, Creative Commons Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). Recoloured. This file comes with the download as CREDITS.txt.
 - **Shield sounds** (freesound.org, all CC0): 887408 Heavy Armor Moving (CAT-FOX_ALEX), 370203 shield guard (nekoninja), 164265 Metallic Sound Pack 4 (soniktec), 789214 Metal impact (Vrymaa), 501015 Leather Stress 1 (Crinkem), 396429 ClothingEquip (SoundEffEcks), 475135 Swoosh Low Pitch (bolkmar), 417035 Quick Sword Draw (FunWithSound).
 - **Protest Strike** (menu font): SIL Open Font License 1.1. **Anton** (title lettering): SIL Open Font License 1.1.
 

@@ -27,6 +27,8 @@ CUTS=[("Channel",[(-24.5,-20.5),(26,-20.5),(26,-12.5),(-24.5,-12.5)],-2),("Chann
 POOL=[(c[0],min(p[0] for p in c[1]),max(p[0] for p in c[1]),-15.7,-12.5,*c[2]) for c in CUTS if c[0].startswith("Pool")]
 # the arched ways: middle, width, the way people walk through, foot, height of the piers
 GATES=[(-10.25,y,9.5,"y",0,3.6) for y in (-53.5,-22.5)]+[(13.25,y,9.5,"y",0,3.6) for y in (-53.5,-22.5)]+[(x,-37.25,8.5,"x",0,3.4) for x in (-52,-27.5,-17)]+[(x,-36,9,"x",0,3.5) for x in (22,40.7,54)]+[(0,25.2,12,"y",0,3.1),(7.7,30.75,8.6,"x",0,3.3),(13.2,43.6,9.6,"y",2,2.7),(-40.6,-6.25,10.5,"x",2.4,2.4),(-24.5,-6.25,10.5,"x",0,3.4),(-20.5,37,8,"y",2,2.6)]
+# the two starts are shut off by a gate house on the steps: middle line, foot, three ways through
+STARTS=[(-86.25,3.36),(78.6,3.36)]; WAYS=(-7.9,0.,7.9); WAY=3.15; HOUSE=13.2
 STATUE={"A":(-62,3,3.),"B":(67,0,3.)}; HILLS=[]
 COVER=[]
 def S(*b): COVER.append(("S",box(*b)))

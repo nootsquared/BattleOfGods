@@ -10,7 +10,7 @@ pc=f"{U}/MPC_Under"; mpc=unreal.load_asset(pc) if EAL.does_asset_exist(pc) else 
 have={str(q.get_editor_property("parameter_name")) for q in mpc.get_editor_property("scalar_parameters")}; sp=list(mpc.get_editor_property("scalar_parameters")); vp=list(mpc.get_editor_property("vector_parameters")); hv={str(q.get_editor_property("parameter_name")) for q in vp}
 for n,v in dict(WakeA=1.,WakeB=1.,FieldR=121.,FieldDrop=0.,FieldAmt=1.,Wind=1.,Surge=0.).items():
     if n not in have: q=unreal.CollectionScalarParameter(); q.set_editor_property("parameter_name",n); q.set_editor_property("default_value",v); sp.append(q)
-for n in ("Hero","Hit"):
+for n in ("Hero","Hit","FieldC"):
     if n not in hv: q=unreal.CollectionVectorParameter(); q.set_editor_property("parameter_name",n); q.set_editor_property("default_value",unreal.LinearColor(0,0,0,0)); vp.append(q)
 mpc.set_editor_property("scalar_parameters",sp); mpc.set_editor_property("vector_parameters",vp); EAL.save_loaded_asset(mpc)
 def live(m,n,y=0): return ex(m,unreal.MaterialExpressionCollectionParameter,-900,y,collection=mpc,parameter_name=n)

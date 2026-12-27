@@ -23,7 +23,7 @@
 #include "ProfilingDebugging/CsvProfiler.h"
 CSV_DECLARE_CATEGORY_EXTERN(Hero);
 
-TArray<int32> AHeroMap::LiftCells[2]; bool FBarrow::bOn = false; uint8 FBarrow::Shut = 3;
+TArray<int32> AHeroMap::LiftCells[2]; bool FBarrow::bOn = false, FBarrow::bPen[2] = { false, false }; uint8 FBarrow::Shut = 3;
 namespace
 {
 	struct FPlan
@@ -38,14 +38,14 @@ namespace
 	/** how high a cell is solid, map centimetres. What: which breakable thing */
 	float High(int32 c, int32 x, int32 y, bool bSight, int32& What)
 	{
-		What = -1; const int16 f = G.Fl[c]; if (f == None) return G.Top[c]; switch (G.Cov[c]) { case 1: return f + 520.f; case 6: What = FBarrow::Pillar; return f + 2700.f; case 7: { const float* l = Lump.Find(c); return f + (l ? *l : 0.f); } case 2: return f + 118.f; case 3: return f; case 4: case 5: { const int32 t = ThingAt(x, y, G.Cov[c]); if (FBarrow::Shut & (1 << t)) { What = t; return f + 520.f; } return f; } default: return f; }
+		What = -1; const int16 f = G.Fl[c]; if (f == None) return G.Top[c]; switch (G.Cov[c]) { case 1: return f + 520.f; case 6: What = FBarrow::Pillar; return f + 2700.f; case 8: return FBarrow::bPen[y > G.n/2] ? f + 520.f : f; case 7: { const float* l = Lump.Find(c); return f + (l ? *l : 0.f); } case 2: return f + 118.f; case 3: return f; case 4: case 5: { const int32 t = ThingAt(x, y, G.Cov[c]); if (FBarrow::Shut & (1 << t)) { What = t; return f + 520.f; } return f; } default: return f; }
 	}
 	// ---- walking: a coarser net, one metre, with how close each knot is to a wall
 	constexpr int32 Q = 4; struct FNet { int32 m = 0; TArray<int16> H; TArray<uint8> Ok, Thing; TArray<float> Cost; } K;
 	TArray<FVector> GapL;
 	void Weave()
 	{
-		K.m = G.n/Q; const int32 m = K.m; K.H.Init(None, m*m); K.Ok.Init(0, m*m); K.Thing.Init(255, m*m); K.Cost.Init(1.f, m*m); auto Free = [](int32 x, int32 y) { if (!G.In(x, y)) return false; const int32 c = y*G.n + x; return G.Fl[c] != None && (G.Cov[c] == 0 || G.Cov[c] == 4 || G.Cov[c] == 5); };
+		K.m = G.n/Q; const int32 m = K.m; K.H.Init(None, m*m); K.Ok.Init(0, m*m); K.Thing.Init(255, m*m); K.Cost.Init(1.f, m*m); auto Free = [](int32 x, int32 y) { if (!G.In(x, y)) return false; const int32 c = y*G.n + x; return G.Fl[c] != None && (G.Cov[c] == 0 || G.Cov[c] == 4 || G.Cov[c] == 5 || G.Cov[c] == 8); };
 		for (int32 j = 0; j < m; j++) for (int32 i = 0; i < m; i++) { const int32 x = i*Q + Q/2, y = j*Q + Q/2, c = y*G.n + x; int32 Bad = 0, Far = 0; for (int a = -2; a <= 2; a++) for (int b = -2; b <= 2; b++) Bad += !Free(x + a, y + b); for (int a = -6; a <= 6; a += 3) for (int b = -6; b <= 6; b += 3) Far += !Free(x + a, y + b); if (Bad > 3 || G.Fl[c] == None) continue; K.Ok[j*m + i] = 1; K.H[j*m + i] = G.Fl[c]; K.Cost[j*m + i] = 1.f + Bad*.35f + Far*.05f; if (G.Cov[c] == 4 || G.Cov[c] == 5) K.Thing[j*m + i] = uint8(ThingAt(x, y, G.Cov[c])); if (G.Flag[c] & 12) K.Ok[j*m + i] = 0; }
 		// a wall of roots is thinner than the net: mark every knot whose square it touches
 		for (int32 j = 0; j < m; j++) for (int32 i = 0; i < m; i++) if (K.Ok[j*m + i]) for (int a = 0; a < Q; a++) for (int b = 0; b < Q; b++) { const int32 c = (j*Q + a)*G.n + i*Q + b; if (G.Cov[c] == 4 || G.Cov[c] == 5) K.Thing[j*m + i] = uint8(ThingAt(i*Q + b, j*Q + a, G.Cov[c])); }
@@ -79,7 +79,7 @@ float FBarrow::Ground(const FVector& P, float Flat)
 	if (!bOn) return Flat; const double x = (P.Y*.01 + G.R)/G.C, y = (P.X*.01 + G.R)/G.C; const int32 i = FMath::FloorToInt(x), j = FMath::FloorToInt(y); if (i < 0 || j < 0 || i >= G.n - 1 || j >= G.n - 1) return Z0 + 880.f; const int32 c0 = FMath::RoundToInt(y)*G.n + FMath::RoundToInt(x); auto V = [&](int32 c) { return float(G.Fl[c] == None ? G.Top[c] : G.Fl[c]); }; const float h = V(c0); float s = 0, w = 0; const float fx = float(x - i), fy = float(y - j);
 	for (int32 k = 0; k < 4; k++) { const float q = V((j + (k >> 1))*G.n + i + (k & 1)), a = (k & 1 ? fx : 1 - fx)*(k >> 1 ? fy : 1 - fy); if (FMath::Abs(q - h) < 30.f) { s += q*a; w += a; } } return Z0 + (w > .01f ? s/w : h);
 }
-bool FBarrow::Walk(const FVector& P) { const int32 c = G.At(P); if (c < 0 || G.Fl[c] == None) return false; const uint8 k = G.Cov[c]; return k == 0 || ((k == 4 || k == 5) && !(Shut & (1 << ThingAt(c%G.n, c/G.n, k)))); }
+bool FBarrow::Walk(const FVector& P) { const int32 c = G.At(P); if (c < 0 || G.Fl[c] == None) return false; const uint8 k = G.Cov[c]; return k == 0 || (k == 8 && !bPen[c/G.n > G.n/2]) || ((k == 4 || k == 5) && !(Shut & (1 << ThingAt(c%G.n, c/G.n, k)))); }
 bool FBarrow::Solid(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && G.Fl[c] == None; }
 bool FBarrow::Pit(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && (G.Flag[c] & 1); }
 bool FBarrow::Water(const FVector& P) { const int32 c = G.At(P); return bOn && c >= 0 && G.Fl[c] != None && G.Fl[c] < -142 && P.Z < Z0 + 20.f; }
@@ -95,10 +95,28 @@ float FBarrow::March(const FVector& P, const FVector& D, float L)
 {
 	if (!bOn) return L; float Ok = 0.f, h = Ground(P); for (float l = 20.f; l <= L; l += 20.f) { const FVector q = P + D*l; if (Pit(q)) continue; if (!Walk(q)) break; const float g = Ground(q); if (g - h > 70.f && l - Ok < 30.f) break; if (Walk(q + D*36.)) { Ok = l; h = g; } } return Ok;
 }
-FVector FBarrow::Spawn(int32 S, int32 k) { static const float X[5] = { 0, -4, 4, -8, 8 }; k = FMath::Clamp(k, 0, 4); return On(S ? W(X[k], 104 + (k%2)*1.5) : W(X[k], -100 - (k%2)*1.5)); }
+const FBarrow::FPart& FBarrow::Part(int32 i)
+{
+	// checked against the plan: 48 m to walk from one start to the other, both on the same height, neither sees the other
+	static const FPart L[Parts] = { { TEXT("Rotunda"), -62, 3, 31, -57.5f, -20.5f, -51.5f, 25.5f }, { TEXT("Green Arches"), 68, 6, 32, 86.5f, -6.5f, 48.5f, 17.5f }, { TEXT("Pillar"), 0, 0, 27, -21.5f, -6.5f, 19.5f, 9.5f }, { TEXT("Great Hall"), 0, 56, 30, 20.5f, 49.5f, -22.5f, 61.5f }, { TEXT("Columns"), -51, -56, 29, -33.5f, -68.5f, -64.5f, -39.5f }, { TEXT("Cages"), 50, -57, 29, 37.5f, -69.5f, 52.5f, -37.5f }, { TEXT("Court"), 0, -62, 30, 21.5f, -68.5f, -9.5f, -41.5f }, { TEXT("Street"), 54, 53, 29, 68.5f, 35.5f, 33.5f, 66.5f } };
+	return L[FMath::Clamp(i, 0, Parts - 1)];
+}
+FString FBarrow::Called(int32 z) { const FString& N = Name(z); return N == TEXT("A") ? TEXT("Rotunda") : N == TEXT("A steps") ? TEXT("Rotunda steps") : N == TEXT("B") ? TEXT("Green Arches") : N == TEXT("B steps") ? TEXT("Arch steps") : *N; }
+void FBarrow::Fence(int32 i, float R) { Reg = i; RegC = i < 0 ? FVector::ZeroVector : FVector(Part(i).N*100., Part(i).E*100., 0); RegR = i < 0 ? 12100.f : R; }
+FVector FBarrow::Inside(const FVector& P, double Room) { const FVector d = P - RegC; const double m = FMath::Max(260., RegR - Room); if (Reg < 0 || d.SizeSquared2D() <= m*m) return P; FVector q = RegC + d.GetSafeNormal2D()*m; q.Z = Ground(q) + 90.; return Near(q); }
+FVector FBarrow::Spawn(int32 S, int32 k) { if (Reg >= 0) { const FPart& p = Part(Reg); FVector A = S ? W(p.Be, p.Bn) : W(p.Ae, p.An); const FVector D = (RegC - A).GetSafeNormal2D(), Sd(-D.Y, D.X, 0); A += Sd*(k%2 ? 170. : -170.) - D*(300.*(k/2)); if (!Walk(A) || Pit(A)) { A.Z = Ground(A) + 90.; A = Near(A); } return On(A); } static const float X[5] = { 0, -4, 4, -8, 8 }; k = FMath::Clamp(k, 0, 4); return On(S ? W(X[k], 104 + (k%2)*1.5) : W(X[k], -100 - (k%2)*1.5)); }
 const TArray<FVector>& FBarrow::Gaps() { return GapL; }
 FVector FBarrow::Near(const FVector& P) { const int32 k = Good(P); return k < 0 ? P : Pos(k); }
 bool FBarrow::Ray(const FVector& A, const FVector& B, float* T, FVector* N, int32* What, bool bSight)
+{
+	if (!bBowls || !bOn) return RayMap(A, B, T, N, What, bSight); float t = 2.f; bool bHit = RayMap(A, B, &t, N, What, bSight);
+	for (int i = 0; i < 2; i++)
+	{
+		const FVector C = Statue(i) + FVector(0, 0, 226), S(1./150., 1./150., 1./66.), a = (A - C)*S, d = (B - A)*S; const double q = d|d, b = a|d, c = (a|a) - 1.; if (c <= 0. || b >= 0. || q < 1e-9) continue; const double k = b*b - q*c; if (k < 0.) continue; const double u = (-b - FMath::Sqrt(k))/q; if (u < 0. || u > 1. || u > t) continue; t = float(u); bHit = true; if (N) *N = ((a + d*u)*S).GetSafeNormal(); if (What) *What = -1;
+	}
+	if (bHit && T) *T = t; return bHit;
+}
+bool FBarrow::RayMap(const FVector& A, const FVector& B, float* T, FVector* N, int32* What, bool bSight)
 {
 	if (!bOn) return false; const double ax = (A.Y*.01 + G.R)/G.C + .5, ay = (A.X*.01 + G.R)/G.C + .5, dx = (B.Y - A.Y)*.01/G.C, dy = (B.X - A.X)*.01/G.C, az = A.Z - Z0, dz = B.Z - A.Z; int32 x = FMath::FloorToInt(ax), y = FMath::FloorToInt(ay); const int32 sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1; const double tx = FMath::Abs(dx) > 1e-9 ? 1./FMath::Abs(dx) : 1e18, ty = FMath::Abs(dy) > 1e-9 ? 1./FMath::Abs(dy) : 1e18; double nx = FMath::Abs(dx) > 1e-9 ? (dx > 0 ? x + 1 - ax : ax - x)*tx : 1e18, ny = FMath::Abs(dy) > 1e-9 ? (dy > 0 ? y + 1 - ay : ay - y)*ty : 1e18, t0 = 0.; int32 Ax = 0; bool bIn = true;
 	for (int32 g = 0; g < 4000; g++)
@@ -118,7 +136,7 @@ bool FBarrow::Way(const FVector& From, const FVector& To, FVector& Next, bool& b
 	while (H.Num() && Gn++ < 30000)
 	{
 		FN c; H.HeapPop(c, EAllowShrinking::No); if (c.f > D[c.k] + Est(c.k) + 1e-3f) continue; if (c.k == e) { bFound = true; break; } const int32 x = c.k%m, y = c.k/m;
-		for (int32 j = -1; j <= 1; j++) for (int32 i = -1; i <= 1; i++) { if (!i && !j) continue; const int32 a = x + i, b = y + j; if (a < 0 || b < 0 || a >= m || b >= m) continue; const int32 k = b*m + a; if (!K.Ok[k]) continue; const float up = float(K.H[k] - K.H[c.k]); if (up > 62.f*(i && j ? 1.4f : 1.f)) continue; if (i && j && (!K.Ok[y*m + a] || !K.Ok[b*m + x])) continue; float w = K.Cost[k]*(i && j ? 1.414f : 1.f); if (up < -120.f) w += 1.5f; if (K.Thing[k] != 255 && (Shut & (1 << K.Thing[k]))) w += K.Thing[k] < 2 ? 14.f : 22.f; if (Taste) w *= Nz[(b + Sy*3)*Nw + a + Sx*3]; See(k, D[c.k] + FMath::Max(w, .3f), c.k); }
+		for (int32 j = -1; j <= 1; j++) for (int32 i = -1; i <= 1; i++) { if (!i && !j) continue; const int32 a = x + i, b = y + j; if (a < 0 || b < 0 || a >= m || b >= m) continue; const int32 k = b*m + a; if (!K.Ok[k]) continue; const float up = float(K.H[k] - K.H[c.k]); if (up > 62.f*(i && j ? 1.4f : 1.f)) continue; if (i && j && (!K.Ok[y*m + a] || !K.Ok[b*m + x])) continue; float w = K.Cost[k]*(i && j ? 1.414f : 1.f); if (up < -120.f) w += 1.5f; if (K.Thing[k] != 255 && (Shut & (1 << K.Thing[k]))) w += K.Thing[k] < 2 ? 14.f : 22.f; if (Reg >= 0 && FVector::DistSquared2D(Pos(k), RegC) > FMath::Square(double(RegR) - 120.)) w += 12.f; if (Taste) w *= Nz[(b + Sy*3)*Nw + a + Sx*3]; See(k, D[c.k] + FMath::Max(w, .3f), c.k); }
 		for (int32 g = 0; g < GapL.Num(); g++) if (Knot(GapL[g]) == c.k) { const int32 o = Knot(GapL[g ^ 1]); if (K.H[o] - K.H[c.k] < 60) See(o, D[c.k] + 7.f, c.k); }
 	}
 	if (!bFound) return false; if (Left) *Left = D[e]*100.f; static TArray<int32> L; L.Reset(); for (int32 k = e; k >= 0 && L.Num() < 2000; k = Pr[k]) L.Add(k); Algo::Reverse(L); Trail_ = L;
@@ -151,10 +169,10 @@ UStaticMeshComponent* AHeroMap::One(const TCHAR* Mesh, const FVector& At, float 
 void AHeroMap::Build()
 {
 	if (bBuilt || !FBarrow::Load()) return; bBuilt = true; const double T0 = FPlatformTime::Seconds(); Live = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/Under/Materials/MPC_Under.MPC_Under")); const FVector O(0, 0, FBarrow::Z0);
-	for (const TCHAR* N : { TEXT("SM_U_Floor"), TEXT("SM_U_Land"), TEXT("SM_U_Wall"), TEXT("SM_U_Ledge"), TEXT("SM_U_Stairs"), TEXT("SM_U_Blocks"), TEXT("SM_U_Arches"), TEXT("SM_U_Ribs"), TEXT("SM_U_Bars"), TEXT("SM_U_Water"), TEXT("SM_U_Fall"), TEXT("SM_U_Mist"), TEXT("SM_U_Drops"), TEXT("SM_U_Spill"), TEXT("SM_U_Back") }) if (UStaticMeshComponent* C = One(N, O, 90.f))
+	for (const TCHAR* N : { TEXT("SM_U_Floor"), TEXT("SM_U_Land"), TEXT("SM_U_Wall"), TEXT("SM_U_Ledge"), TEXT("SM_U_Stairs"), TEXT("SM_U_Blocks"), TEXT("SM_U_Arches"), TEXT("SM_U_Ribs"), TEXT("SM_U_Bars"), TEXT("SM_U_Water"), TEXT("SM_U_Fall"), TEXT("SM_U_Mist"), TEXT("SM_U_Drops"), TEXT("SM_U_Spill"), TEXT("SM_U_Back"), TEXT("SM_U_Start") }) if (UStaticMeshComponent* C = One(N, O, 90.f))
 	{
 		auto Is = [N](const TCHAR* W) { return FCString::Strstr(N, W) != nullptr; };
-		if (Is(TEXT("Arches")) || Is(TEXT("Ribs")) || Is(TEXT("Spill"))) { C->SetCollisionProfileName(TEXT("BlockAll")); C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); }        // every arch is as solid as it looks
+		if (Is(TEXT("Arches")) || Is(TEXT("Ribs")) || Is(TEXT("Spill")) || Is(TEXT("Start"))) { C->SetCollisionProfileName(TEXT("BlockAll")); C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); }        // every arch is as solid as it looks
 		if (Is(TEXT("Mist")) || Is(TEXT("Drops")) || Is(TEXT("Water")) || Is(TEXT("SM_U_Fall"))) { C->SetCastShadow(false); C->SetBoundsScale(Is(TEXT("Mist")) || Is(TEXT("Drops")) ? 4.f : 1.05f); C->SetTranslucentSortPriority(Is(TEXT("Water")) ? 0 : Is(TEXT("SM_U_Fall")) ? 1 : 2); }
 	}
 	Hull = One(TEXT("SM_U_Hull"), O, 90.f); if (Hull) { Hull->SetVisibility(false); Hull->SetCastShadow(false); Hull->SetCollisionProfileName(TEXT("BlockAll")); Hull->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics); }
@@ -173,6 +191,7 @@ void AHeroMap::Build()
 	}
 	// the four that move, and the two who sleep
 	static const TCHAR* Tn[4] = { TEXT("SM_U_CrackA"), TEXT("SM_U_CrackB"), TEXT("SM_U_GateX"), TEXT("SM_U_GateG") }; for (int32 i = 0; i < 4; i++) { Things.Add(One(Tn[i], FBarrow::Mid(i), i == 1 ? 0.f : 90.f)); UBoxComponent* Bx = NewObject<UBoxComponent>(this); const FBox2D F = FBarrow::Foot(i); Bx->SetupAttachment(RootComponent); Bx->SetWorldLocation(FBarrow::Mid(i) + FVector(0, 0, 300)); Bx->SetBoxExtent(FVector(F.GetExtent().X, F.GetExtent().Y, 360)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); Blocks.Add(Bx); }
+	for (int32 i = 0; i < 2; i++) { const FVector P = FBarrow::W(0, FBarrow::GateAt[i], FBarrow::GateFoot); Doors.Add(One(TEXT("SM_U_GateS"), P + FVector(0, 0, 500), 90.f)); UBoxComponent* Bx = NewObject<UBoxComponent>(this); Bx->SetupAttachment(RootComponent); Bx->SetWorldLocation(P + FVector(0, 0, 420)); Bx->SetBoxExtent(FVector(34, 1330, 560)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); Bx->SetCollisionEnabled(ECollisionEnabled::NoCollision); DoorBox.Add(Bx); }
 	// the two lifts, one up while the other is down, and the Pillar on the middle of everything
 	for (int32 i = 0; i < 2; i++) { UStaticMeshComponent* C = One(TEXT("SM_U_Lift"), FBarrow::LiftAt(i), 90.f); if (C) { C->SetCollisionProfileName(TEXT("BlockAll")); C->SetCollisionEnabled(ECollisionEnabled::NoCollision); } Lifts.Add(C); UBoxComponent* Bx = NewObject<UBoxComponent>(this); Bx->SetMobility(EComponentMobility::Movable); Bx->SetupAttachment(RootComponent); Bx->SetBoxExtent(FVector(350, 350, 265)); Bx->SetWorldLocation(FBarrow::LiftAt(i) - FVector(0, 0, 265)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); LiftBox.Add(Bx); }
 	Column = One(TEXT("SM_Column"), FBarrow::W(0, 0, -.1), 0.f); if (Column) Column->SetWorldScale3D(FVector(3.75, 3.75, 2.33))        /* as long as fits between the arch and the far wall when it lies down */; for (int32 k = 0; k < 3; k++) { UBoxComponent* Bx = NewObject<UBoxComponent>(this); Bx->SetupAttachment(RootComponent); Bx->SetBoxExtent(k == 2 ? FVector(306, 306, 50) : k ? FVector(1070, 240, 330) : FVector(225, 225, 1060)); Bx->SetWorldLocation(FBarrow::W(0, 0, k ? 0 : 10)); Bx->SetCollisionProfileName(TEXT("BlockAll")); Bx->RegisterComponent(); if (k == 1) Bx->SetCollisionEnabled(ECollisionEnabled::NoCollision); PostBox.Add(Bx); }
@@ -262,12 +281,18 @@ void AHeroMap::Set(int32 i, bool bShut, bool bSudden) { if (i < 0 || i > 3) retu
 		else { Play(bShut ? TEXT("GateDrop") : TEXT("GateRise"), M, 1.f, 1.f, 120.f); Play(TEXT("ChainPull"), M, .9f, 1.f); if (Fx && bShut) Fx->Shake(M, .25f, 1800); }
 	} if (bShut) FBarrow::Shut |= 1 << i; else FBarrow::Shut &= ~(1 << i); if (Blocks.IsValidIndex(i) && Blocks[i]) Blocks[i]->SetCollisionEnabled(bShut ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); if (bSudden) Down[i] = bShut ? 1.f : 0.f; }
 void AHeroMap::Wake(int32 i, float K_, bool bAwake) { if (i == 0 || i == 1) WakeTo[i] = K_; }
+void AHeroMap::Pen(bool bSouth, bool bNorth)
+{
+	for (int32 i = 0; i < 2; i++) { const bool b = i ? bNorth : bSouth; if (b == FBarrow::bPen[i]) continue; FBarrow::bPen[i] = b; PenV[i] = 0.f; for (UBoxComponent* B : DoorBox) if (B && (B->GetComponentLocation().X > 0.) == (i == 1)) B->SetCollisionEnabled(b ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision); if (b) { PenK[i] = 1.f; continue; } const FVector P = FBarrow::W(0, FBarrow::GateAt[i], FBarrow::GateFoot); Play(TEXT("GateRise"), P + FVector(0, 0, 200), 1.f, .82f, 150.f); Play(TEXT("ChainPull"), P + FVector(0, 0, 500), 1.f, .9f, 90.f); if (AHeroFx* Fx = AHeroFx::Get(GetWorld())) for (int k = -1; k < 2; k++) { Fx->Dust(P + FVector(0, k*790., 10), 230, 12, 420, 120, PalSand, 1.4f, 50); Fx->Dust(P + FVector(0, k*790., 470), 220, 7, 160, 90, PalStone, 1.2f, -40); } }
+}
 void AHeroMap::HitField(const FVector& P, float Power) { HitP = P; HitW = FMath::Max(HitW, Power); }
 void AHeroMap::Tick(float Dt)
 { CSV_SCOPED_TIMING_STAT(Hero, Map);
 	Super::Tick(Dt); if (!bShown) return; Clock += Dt;
 	for (int32 i = 0; i < 4; i++) { Shiver[i] = FMath::Max(0.f, Shiver[i] - Dt*4.f); const bool b = (FBarrow::Shut >> i) & 1; if (i < 2) Down[i] = FMath::FInterpTo(Down[i], b ? 1.f : 0.f, Dt, b ? 2.2f : 18.f); else if (b) { Vel[i] += 3.2f*Dt; Down[i] += Vel[i]*Dt; if (Down[i] >= 1.f) { Down[i] = 1.f; Vel[i] = Vel[i] > .5f ? -Vel[i]*.12f : 0.f; } } else { Vel[i] = 0.f; Down[i] = FMath::FInterpConstantTo(Down[i], 0.f, Dt, .42f); }
 		if (Things.IsValidIndex(i) && Things[i]) { const FVector M = FBarrow::Mid(i); if (i < 2) { Things[i]->SetVisibility(b); Things[i]->SetWorldLocation(M + FVector(FMath::Sin(Clock*83.f)*4.f*Shiver[i], FMath::Sin(Clock*71.f)*3.f*Shiver[i], 0)); } else Things[i]->SetWorldLocation(M + FVector(FMath::Sin(Clock*70.f)*3.f*Shiver[i], 0, 455.f*(1.f - Down[i]))); } }
+	// up with a heave: slow while the weight comes off the ground, then quick, and a knock at the top
+	for (int32 i = 0; i < 2; i++) if (!FBarrow::bPen[i] && PenK[i] > 0.f) { PenV[i] = FMath::Min(PenV[i] + Dt*1.5f, 1.05f); PenK[i] = FMath::Max(0.f, PenK[i] - PenV[i]*Dt); } for (int32 i = 0; i < FMath::Min(Doors.Num(), 2); i++) if (Doors[i]) { const bool bSee = PenK[i] > .002f; if (Doors[i]->IsVisible() != bSee) Doors[i]->SetVisibility(bSee); if (bSee) Doors[i]->SetWorldLocation(FBarrow::W(0, FBarrow::GateAt[i], FBarrow::GateFoot) + FVector(0, 0, 500.f*(1.f - PenK[i]) + (PenK[i] < 1.f && !FBarrow::bPen[i] ? 1.6f*FMath::Sin(Clock*61.f)*PenK[i] : 0.f))); }
 	for (int32 i = 0; i < 2; i++) WakeK[i] = FMath::FInterpTo(WakeK[i], WakeTo[i], Dt, 2.5f);
 	for (int32 k = Bits.Num() - 1; k >= 0; k--) { FBit& b = BitM[k]; b.T += Dt; b.V.Z -= 980.*1.3*Dt; FVector P = Bits[k]->GetComponentLocation() + b.V*Dt; const float g = FBarrow::Ground(P); if (P.Z < g + 6. && b.V.Z < 0.) { P.Z = g + 6.; b.V *= FVector(.5, .5, -.28); b.W *= .5f; if (FMath::Abs(b.V.Z) < 45.) { b.V = FVector::ZeroVector; b.W = FRotator::ZeroRotator; } } Bits[k]->SetWorldLocationAndRotation(P, Bits[k]->GetComponentRotation() + b.W*Dt); if (b.T > 3.4f) Bits[k]->SetWorldScale3D(FVector(b.S*FMath::Max(0.f, 1.f - (b.T - 3.4f)/.6f))); if (b.T > 4.f) { Bits[k]->DestroyComponent(); Bits.RemoveAt(k); BitM.RemoveAt(k); } }
 	Hear(Dt); if (!Live) return; HitW = FMath::Max(0.f, HitW - Dt*.9f); auto S = [&](const TCHAR* N, float v) { UKismetMaterialLibrary::SetScalarParameterValue(this, Live, N, v); };

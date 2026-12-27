@@ -15,7 +15,7 @@ def go(names,nanite):
         for i,q in enumerate(m.static_materials):
             k=str(q.material_slot_name); a=MA.get(k); a=M+'MI_ULift' if n=='SM_U_Lift' and k=='UBlock' else a; a=unreal.load_asset(a) if a and EAL.does_asset_exist(a) else None
             m.set_material(i,a) if a else print("NO MATERIAL",k,n)
-        if n in("SM_U_Hull","SM_U_Arches","SM_U_Ribs","SM_U_Spill"):
+        if n in("SM_U_Hull","SM_U_Arches","SM_U_Ribs","SM_U_Spill","SM_U_Start"):
             b=m.get_editor_property("body_setup"); b.set_editor_property("collision_trace_flag",unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE); b.set_editor_property("double_sided_geometry",True)
         EAL.save_loaded_asset(m,False); b=m.get_bounding_box(); print("in",n,[round((b.max.x-b.min.x)/100,1),round((b.max.y-b.min.y)/100,1),round((b.max.z-b.min.z)/100,1)])
 NO=("SM_U_Hull","SM_U_Water","SM_U_Fall","SM_U_Mist","SM_U_Drops","SM_U_Field","SM_U_Crown","SM_U_Ribbon"); go([n for n in L if n not in NO],True); go([n for n in L if n in NO],False)
