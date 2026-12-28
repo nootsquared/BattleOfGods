@@ -43,7 +43,7 @@ void AHeroFoe::Deal(AHeroCharacter* P)
 }
 void AHeroFoe::Fill(AHeroCharacter* P, bool bTest)
 {
-	FString D; if (bTest) { FParse::Value(FCommandLine::Get(), TEXT("HeroDemo="), D); if (D == TEXT("brawl") || D.StartsWith(TEXT("duel"))) bTest = false; else if (!(D.Len() == 3 && FChar::IsDigit(D[1])) && !(D.Len() == 5 && D[0] == 'x')) return; } const float Yw = bTest ? 12.f : P->GetControlRotation().Yaw; const FVector O = bTest ? FVector(-2500, 0, P->GetActorLocation().Z) : P->GetActorLocation(), F = FRotator(0, Yw, 0).Vector(), S(-F.Y, F.X, 0);
+	FString D; if (bTest) { FParse::Value(FCommandLine::Get(), TEXT("HeroDemo="), D); if (D.StartsWith(TEXT("air"))) { if (AHeroFoe* X = Put(P, FVector(500, 0, P->GetActorLocation().Z), 180.f, 1, TEXT("Dummy"))) { X->bStatue = X->bStill = true; P->DemoFoe = X; } return; } if (D == TEXT("brawl") || D.StartsWith(TEXT("duel"))) bTest = false; else if (!(D.Len() == 3 && FChar::IsDigit(D[1])) && !(D.Len() == 5 && D[0] == 'x')) return; } const float Yw = bTest ? 12.f : P->GetControlRotation().Yaw; const FVector O = bTest ? FVector(-2500, 0, P->GetActorLocation().Z) : P->GetActorLocation(), F = FRotator(0, Yw, 0).Vector(), S(-F.Y, F.X, 0);
 	if (bTest)
 	{
 		const int32 Id = D[0] == 'x' ? (FCString::Atoi(*D.Mid(1, 2)) > CStill || FCString::Atoi(*D.Mid(3, 2)) > CStill ? int32(CWave) : int32(CStill)) : FCString::Atoi(*D.Mid(1)); static const float Ds[CastN] = { 1000, 700, 700, 1050, 900, 1000, 900, 1300, 2600, 2000, 1500, 2300, 800, 900, 700, 1300, 2100, 1100, 520, 700, 1000, 1000, 800, 1100, 1300, 1800, 1500, 1500, 900, 1000, 900, 1500, 1090, 1700, 1000, 2300, 1900, 1500, 1300, 1300, 1000, 2600, 1100, 1300, 1600, 1200 }; const float N0 = Id < CastN && (Id != CArrow || D[0] == 'g') ? Ds[Id] : 800.f;
@@ -63,6 +63,7 @@ AHeroFoe* AHeroFoe::Enlist(AHeroCharacter* P, int32 s, int32 i, const FVector& A
 void AHeroFoe::Learn()
 {
 	static int32 Deal_ = -1; if (Deal_ < 0) { Deal_ = R.RandRange(0, 15); FParse::Value(FCommandLine::Get(), TEXT("Kit="), Deal_); } else Deal_ = (Deal_ + 1 + R.RandRange(0, 4))%16; for (int i = 0; i < 5; i++) { Kit[i] = Kits[Deal_][i]; Cool[i] = 1.f + i*.8f; } const FHeroRules& Rl = Ru(); int32 Pals = 0; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) Pals += I->Team == Team && !I->bAway; if (Pals > 1) for (int i = 0; i < 5; i++) if (Kit[i] == CRenew && R.FRand() < .5f) Kit[i] = CMend;
+	if (Rl.Air()) { auto Any = [&](int32 k) { for (int j = 0; j < 400; j++) { const int32 c = Kits[R.RandRange(0, 15)][R.RandRange(0, 4)]; bool bHas = false; for (int32 q : Kit) bHas |= q == c; if (!bHas && !Rl.Bans(c) && FHeroRules::KindOf(c) != 3 && (k < 0 || FHeroRules::KindOf(c) == k)) return c; } return -1; }; const int32 k0 = Deal_; for (int32& q : Kit) q = -1; Kit[0] = FHeroRules::KindOf(Kits[k0][0]) == 0 ? Kits[k0][0] : Any(0); Kit[1] = Any(1); Kit[2] = Any(2); Kit[3] = Any(-1); NextDash = T + R.FRandRange(1.f, 3.f); Minds.Reset(); return; }
 	// what the match leaves out he swaps for something it allows
 	for (int i = 0; i < 5; i++) if (Rl.Bans(Kit[i])) { Kit[i] = -1; const int32 a = R.RandRange(0, 79); for (int j = 0; j < 80 && Kit[i] < 0; j++) { const int32 c = Kits[(a + j)%80/5][(a + j)%5]; bool bHas = false; for (int32 k : Kit) bHas |= k == c; if (!bHas && !Rl.Bans(c)) Kit[i] = c; } }
 	Fair = Kit[0] == CFlame || Kit[0] == CFist ? 900.f : Kit[0] == CLash ? 1000.f : Kit[0] == CChain || Kit[0] == CStar ? 1100.f : 1500.f; if (Rl.Spear()) { Fair = R.FRandRange(750.f, 1900.f); NextElem = T + .5f; }
@@ -223,7 +224,7 @@ void AHeroFoe::Stand_()
 }
 void AHeroFoe::Think(float Dt)
 {
-	if (const AHeroState* Sw = AHeroState::Get(this); Sw && Sw->Pent(Team)) { Stand_(); return; }
+	if (const AHeroState* Sw = AHeroState::Get(this); Sw && Sw->Pent(Team)) { Stand_(); return; } if (Ru().Air()) { ThinkAir(Dt); return; }
 	// how much of his walking gets him anywhere: said in tests
 	{ static const bool bTally = FParse::Param(FCommandLine::Get(), TEXT("Paces")); if (bTally) { const FVector q = GetActorLocation(); if (!StepP.IsZero()) WalkedM += FMath::Min(200.f, float(FVector::Dist2D(q, StepP))); StepP = q; if (T > LogAt) { if (!LogP.IsZero()) UE_LOG(LogTemp, Display, TEXT("HERO paces %s walked %.0f got %.0f see %d ds %.0f at %.0f %.0f"), *Nick, WalkedM*.01f, FVector::Dist2D(q, LogP)*.01, Foe ? 1 : 0, FVector::Dist2D(Last, q)*.01, q.Y*.01, q.X*.01); LogAt = T + 6.f; LogP = q; WalkedM = 0.f; } } }
 	const FVector P = GetActorLocation(); for (float& c : Cool) c = FMath::Max(0.f, c - Dt); Foe = Nearest(); Answer(Dt); const bool bSpr = Ru().Spear(); if (bSpr) Brace(); const bool bFree = Act < 0 && !IsDashing();

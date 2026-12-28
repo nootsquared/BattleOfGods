@@ -16,7 +16,7 @@ namespace
 	const FVector Up = FVector::UpVector; constexpr float Jog = 500.f, Flat_ = 770.f, SlideLeast = 330.f, WallSecs = 1.45f, KickOut = 560.f, KickUp = 560.f;
 	float To(float X, float G, float R, float Dt) { return X + (G - X)*(1.f - FMath::Exp(-R*Dt)); }
 }
-float AHeroCharacter::Pace() const { return !Ru().Spear() ? RunSpeed : bRun ? Flat_ : Jog; }
+float AHeroCharacter::Pace() const { return Ru().Air() ? (bRun ? 920.f : 700.f) : !Ru().Spear() ? RunSpeed : bRun ? Flat_ : Jog; }
 /** is there a wall that way, near enough to touch, and how does it face */
 bool AHeroCharacter::WallBy(const FVector& Way, float L, FVector& N, float High) const
 {
