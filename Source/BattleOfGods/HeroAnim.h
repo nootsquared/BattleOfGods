@@ -93,7 +93,7 @@ private:
 
 	// state
 	float WSty[8] = {}, WDir[8] = {}, WRun = 0.f, FightW = 0.f, IdleW = 1.f, Phase = 0.f, IdleT = 0.f, JumpT = 0.f, FallT = 0.f; int32 SeenLand = 0, SeenCast = 0, SeenJump = 0; bool bWasDash = false, bGoing = false; FVector HipMid = FVector::ZeroVector; bool bHip = false; float CastT = 10.f, CastFrom = 0.f; int32 CastSide = 0;
-	FFloatSpring ActW, ActC, ActP, Knee, SlideW, FloatW; int32 SeenFlinch = 0; FFloatSpring Air, Crouch, GuardS, Dip, Twist, LeanF, LeanS, Pitch, HeadLag, Sway, MoveS, RootYaw, Lunge, AimW, HeadY, AimT, SquareS; float StepP = 0.f; bool bStepping = false; FArmSpring A[2]; TSpring<FVector> Inert; FFootPlant Foot[2]; bool bInit = false; float LastYaw = 0.f, HipYaw = 0.f; FVector LastLoc = FVector::ZeroVector;
+	FFloatSpring Spr, ActW, ActC, ActP, Knee, SlideW, FloatW; int32 SeenFlinch = 0; FFloatSpring Air, Crouch, GuardS, Dip, Twist, LeanF, LeanS, Pitch, HeadLag, Sway, MoveS, RootYaw, Lunge, AimW, HeadY, AimT, SquareS; float StepP = 0.f; bool bStepping = false; FArmSpring A[2]; TSpring<FVector> Inert; FFootPlant Foot[2]; bool bInit = false; float LastYaw = 0.f, HipYaw = 0.f; FVector LastLoc = FVector::ZeroVector;
 	float NextBlink = 2.f, BlinkT = 9.f, NextLook = 1.f; FVector2D Look = FVector2D::ZeroVector; TSpring<FVector> EyeS; FRandomStream Rnd{ 7 }; float FlexT = 9.f, NextFlex = 5.f;
 	FClothSheet Cape, Skirt; float WaveT = 0.f, WaveS = 0.f; FVector VelSm = FVector::ZeroVector;
 };

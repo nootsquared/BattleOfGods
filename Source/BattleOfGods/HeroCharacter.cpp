@@ -349,6 +349,15 @@ void AHeroCharacter::Demo(float Dt)
 #endif
 	if (DemoName.StartsWith(TEXT("air")))
 	{
+		if (DemoName == TEXT("airui"))
+		{
+			static int32 n = 0; static float At = .5f; bPlay = true; AHeroHUD* U = Cast<AHeroHUD>(PC->GetHUD()); if (!U || T < At) return; static const int32 G[] = { 303, 204, 0, 203, 302, 304, 204, 313 }; if (n%2 == 0 && n/2 < 8) { if (G[n/2]) U->DemoGo(G[n/2]); U->DemoAt(960, 1050); At = T + 1.6f; } else if (n/2 < 8) { FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/BattleOfGods/Saved/Hero/airui_%d.png"), n/2), true, false); At = T + .2f; } else FPlatformMisc::RequestExit(false); n++; return;
+		}
+		if (DemoName == TEXT("airr"))        // running flat out, seen from beside, behind and in front
+		{
+			static int32 n = 0; static float Np = 0.f; const float G0 = Fx ? Fx->Ground + 92.f : 92.f; static bool bAt = false; if (T < 0.f) return; if (!bAt) { bAt = true; SetActorLocation(FVector(-7000, 2200, G0), false, nullptr, ETeleportType::TeleportPhysics); } if (Controller) Controller->SetControlRotation(FRotator(-2, 0, 0)); Held.Add(EKeys::W);
+			const FVector P = GetActorLocation(); const int32 View = n/8; bPosed = View < 3; PoseAt = P + (View == 0 ? FVector(0, 420, 10) : View == 1 ? FVector(-330, 160, 60) : FVector(420, 130, 0)); PoseRot = (P - PoseAt).Rotation(); PoseFov = 42.f; if (T > .9f && T > Np && n < 26) { Np = T + .0625f; if (n < 26) FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/BattleOfGods/Saved/Hero/airr_%03d.png"), n), true, false); n++; } if (n >= 26 && T > Np + .3f) FPlatformMisc::RequestExit(false); return;
+		}
 		if (DemoName.StartsWith(TEXT("airp")))        // from the other side: he throws one of each kind, and each is turned away
 		{
 			static const int32 L[] = { CFist, CFlame, CIce, CChain, CSerpent, CTether, CVolley, CBlades, KRush, KPunch, -2, -3 }; static int32 i = 0; static float N0 = 1.f; static int32 Got = 0, Pic = 0; AHeroCharacter* W = nullptr; if (Magic) for (AHeroCharacter* H : Magic->All) if (H != this && H->Team != Team) W = H; if (!W || T < N0) return; if (i >= int32(UE_ARRAY_COUNT(L))) { FPlatformMisc::RequestExit(false); return; }

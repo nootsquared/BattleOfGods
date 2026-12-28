@@ -128,6 +128,14 @@ void AHeroCharacter::Bot(float Dt)
 	if (T > Ns && Pn < 60) { Ns = T + 1.1f; FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/BattleOfGods/Saved/Hero/net%s_%02d.png"), bHost ? TEXT("h") : TEXT("c"), Pn++), false, false); }
 	float Lim = 60.f; FParse::Value(FCommandLine::Get(), TEXT("BotSecs="), Lim); if (T > Lim) FPlatformMisc::RequestExit(false); if (!O || !Controller || bWait) return;
 	const FVector D = O->GetActorLocation() + FVector(0, 0, 10) - AimEye; Controller->SetControlRotation(FMath::RInterpTo(Controller->GetControlRotation(), D.Rotation(), Dt, 14.f)); const float Ds = float(FVector::Dist2D(O->GetActorLocation(), GetActorLocation())); if (Ds > 800) Held.Add(EKeys::W); else if (Ds < 350) Held.Add(EKeys::S); Held.Add(FMath::Fmod(t, 3.f) < 1.5f ? EKeys::A : EKeys::D);
+	if (Ru().Air())
+	{
+		// the real moves, as the keys give them: dash, punch on arrival, parry in the green, a spell at whoever is under the crosshair
+		static float DsAt = 0.f, LogT = 0.f; Punch(); if (T > DsAt && FVector::Dist(O->GetActorLocation(), GetActorLocation()) > 700. && TryDash(FVector::ZeroVector)) DsAt = T + 2.f;
+		for (const FThreat& Q : Threats) if (Q.St == 0 && Clock > Q.Due - .14f && Clock < Q.Due) { Parry(); break; }
+		if (T > SpAt && !IsBusy() && Act < 0) { static const int32 L[] = { CFist, CIce, CChain, CTether, CFlame, CVolley, CSeek, CSerpent, CBlades, CThunder, CSnap, CHeaven }; const int32 C = L[(Sp + (bHost ? 0 : 5))%12]; if (Locks(C) && (!Aimed(C) || AimWho.IsValid()) && Invoke(C)) { Sp++; SpAt = T + 2.6f; } }
+		if (T > LogT) { LogT = T + 1.f; FString S_; if (Magic) for (AHeroCharacter* H : Magic->All) if (H) S_ += FString::Printf(TEXT(" %s %.0f,%.0f,%.0f %.0f"), *H->Called(), H->GetActorLocation().X*.01, H->GetActorLocation().Y*.01, H->GetActorLocation().Z*.01, H->Health); UE_LOG(LogTemp, Display, TEXT("NETAIR %.2f%s"), GetWorld()->GetGameState() ? GetWorld()->GetGameState()->GetServerWorldTimeSeconds() : 0., *S_); } return;
+	}
 	const float c = FMath::Fmod(t, 6.f); if (c > 4.4f && c < 5.4f && Act < 0) Held.Add(EKeys::RightMouseButton); if (int32(t/4.f) != Dn) { Dn = int32(t/4.f); DashWant = Clock; } if (FMath::Fmod(t, 7.f) < .03f) JumpWant = Clock;
 	if (const AHeroState* Gs = AHeroState::Get(this); Gs && Gs->Rules.Spear())
 	{
