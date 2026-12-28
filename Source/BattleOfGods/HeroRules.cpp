@@ -35,20 +35,20 @@ const FRuleInfo& FHeroRules::Info(int32 i)
 		{ T_("Knockback"), 5, 2, { T_("None"), T_("50%"), T_("100%"), T_("150%"), T_("200%") } },
 		{ T_("Spear overheats"), 5, 2, { T_("Never"), T_("After 1 combo"), T_("After 2 combos"), T_("After 3 combos"), T_("After 4 combos") } },
 		{ T_("Spear cools down in"), 4, 1, { T_("2 seconds"), T_("3 seconds"), T_("4 seconds"), T_("6 seconds") } },
-		{ T_("Shields"), 2, 1, { T_("Off"), T_("On") } },
+		{ T_("Shields"), 2, 0, { T_("Off"), T_("On") } },
 		{ T_("Broken shield is back in"), 4, 1, { T_("2 seconds"), T_("5 seconds"), T_("8 seconds"), T_("12 seconds") } },
 		{ T_("Spell cooldowns"), 5, 1, { T_("Twice as long"), T_("Normal"), T_("Half"), T_("A third"), T_("Almost none") } },
 		{ T_("Everyone plays with"), 2, 0, { T_("Their own four"), T_("Random spells") } },
-		{ T_("Damage spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Control spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Shield spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Recon spells"), 1, 0, { T_("Off"), T_("On") } }, { T_("Heal spells"), 2, 1, { T_("Off"), T_("On") } },
+		{ T_("Damage spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Control spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Defence spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Recon spells"), 1, 0, { T_("Off"), T_("On") } }, { T_("Heal spells"), 2, 1, { T_("Off"), T_("On") } },
 		{ T_("Ultimate"), 1, 0, { T_("Off"), T_("On") } },
 		{ T_("Ultimate needs"), 6, 3, { T_("1 enemy's health"), T_("2 enemies' health"), T_("3 enemies' health"), T_("4 enemies' health"), T_("5 enemies' health"), T_("6 enemies' health") } },
 		{ T_("Ultimate starts full"), 2, 0, { T_("Off"), T_("On") } },
-		{ T_("Dashes"), 4, 1, { T_("None"), T_("One"), T_("Two"), T_("Endless") } },
-		{ T_("A dash is back in"), 4, 3, { T_("1 second"), T_("2 seconds"), T_("3 seconds"), T_("5 seconds") } },
+		{ T_("Dashes"), 4, 2, { T_("None"), T_("One"), T_("Two"), T_("Endless") } },
+		{ T_("A dash is back in"), 4, 1, { T_("1 second"), T_("2 seconds"), T_("3 seconds"), T_("5 seconds") } },
 		{ T_("Gravity"), 2, 0, { T_("Normal"), T_("Low") } },
 		{ T_("A round is won by"), 1, 0, { T_("Last side standing") } },
 		{ T_("Time before a round"), 5, 0, { T_("3 seconds"), T_("10 seconds"), T_("20 seconds"), T_("40 seconds"), T_("60 seconds") } },
-		/* one way to play. The other two stay in the code but nothing can choose them */ { T_("Game feel"), 1, 0, { T_("1: Fast"), T_("2: Read and answer"), T_("3: Tap and hold") } }, { T_("Spells each"), 1, 0, { T_("Four"), T_("Four"), T_("Five") } }, { T_(""), 1, 0, { T_("") } } };
+		/* one way to play. The other two stay in the code but nothing can choose them */ { T_("Game feel"), 1, 0, { T_("1: Fast"), T_("2: Read and answer"), T_("3: Tap and hold") } }, { T_("Spells each"), 1, 0, { T_("Four"), T_("Four"), T_("Five") } }, { T_(""), 1, 0, { T_("") } }, { T_(""), 1, 0, { T_("") } } };
 	return L[FMath::Clamp(i, 0, RuleN - 1)];
 }
 #undef T_
@@ -69,7 +69,7 @@ void FHeroRules::Set(int32 i, int32 v) { if (V.IsValidIndex(i)) V[i] = uint8(FMa
 // two choices flip, longer lists stop at their ends
 void FHeroRules::Step(int32 i, int32 d) { const int32 n = Info(i).N; Set(i, n == 2 ? 1 - (*this)[i] : (*this)[i] + d); }
 FString FHeroRules::Write() const { FString S; for (int i = 0; i < RuleN; i++) S += TCHAR('a' + (*this)[i]); return S; }
-void FHeroRules::Read(const FString& S) { if (S.Len() < RGame || S.Len() > RuleN) return; for (int i = 0; i < S.Len(); i++) Set(i, S[i] - 'a'); if (S.Len() <= RGame) Set(RMap, 1); if (S.Len() <= RNew) for (int32 i : { int32(RTime), int32(RUlt), int32(RDash), int32(RDashBack), int32(RKind3) }) Set(i, Info(i).Base); if (S.Len() <= RGap && (*this)[RUltCost] == 1) Set(RUltCost, Info(RUltCost).Base); }        // what was saved before there were this many options still counts
+void FHeroRules::Read(const FString& S) { if (S.Len() < RGame || S.Len() > RuleN) return; for (int i = 0; i < S.Len(); i++) Set(i, S[i] - 'a'); if (S.Len() <= RGame) Set(RMap, 1); if (S.Len() <= RNew) for (int32 i : { int32(RTime), int32(RUlt), int32(RDash), int32(RDashBack), int32(RKind3) }) Set(i, Info(i).Base); if (S.Len() <= RAgain) for (int32 i : { int32(RUlt), int32(RDash), int32(RDashBack), int32(RShield), int32(RWait) }) Set(i, Info(i).Base); if (S.Len() <= RGap && (*this)[RUltCost] == 1) Set(RUltCost, Info(RUltCost).Base); }        // what was saved before there were this many options still counts
 namespace { template<int32 N> float Of_(const float (&L)[N], int32 i) { return L[FMath::Clamp(i, 0, N - 1)]; } }
 float FHeroRules::Hp(int32 Team) const { static const float L[] = { .5f, .75f, 1.f, 1.5f, 2.f, 3.f }; return Of_(L, (*this)[Team == 1 ? RHpB : RHpA]); }
 float FHeroRules::Dmg() const { static const float L[] = { .5f, .75f, 1.f, 1.25f, 1.5f, 2.f }; return Of_(L, (*this)[RDmg]); }

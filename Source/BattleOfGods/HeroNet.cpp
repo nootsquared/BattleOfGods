@@ -66,7 +66,7 @@ void AHeroCharacter::MultiDeed_Implementation(const FHeroDeed& D) { if (Far()) D
 void AHeroCharacter::Run(const FHeroDeed& D)
 {
 	if (bDown) return; FarRot = Turn(D.Yaw, D.Pitch); AimEye = D.Eye; HoldTill = FPlatformTime::Seconds() + .03;
-	switch (D.Kind) { case DJab: DoCast(FMath::Min(int32(D.Arg), 3)); bBoltDue = false; break; case DBolt: if (Magic) Magic->Bolt(this, FMath::Min(int32(D.Arg), 3)); break; case DSpell: AimWho = D.Who; Invoke(D.Arg); break; case DLock: if (D.Who) GoLock(D.Who, D.Arg); break; case DPunch: if (D.Who) GoPunch(D.Who, D.Arg); break; case DParry: if (D.Who) Turn_(D.Who, D.Arg); break; case DLift: JumpCount++; LiftFx(); break; case DClick: if (Magic) Magic->WayOf(this, D.Way); if (Magic) { if (D.Arg == 2) Magic->Drop(this); else Magic->Click(this, D.Arg > 0); } break; case DDash: GoDash(D.Way); break; case DRope: TetherWho = D.Who; break; case DHot: Overheat(); break; case DToss: TossFx(); break; }
+	switch (D.Kind) { case DJab: DoCast(FMath::Min(int32(D.Arg), 3)); bBoltDue = false; break; case DBolt: BoltWho = D.Who; if (Magic) Magic->Bolt(this, FMath::Min(int32(D.Arg), 3)); break; case DSpell: AimWho = D.Who; Invoke(D.Arg); break; case DLock: if (D.Who) GoLock(D.Who, D.Arg); break; case DPunch: if (D.Who) GoPunch(D.Who, D.Arg); break; case DParry: if (D.Who) Turn_(D.Who, D.Arg); break; case DLift: JumpCount++; LiftFx(); break; case DClick: if (Magic) Magic->WayOf(this, D.Way); if (Magic) { if (D.Arg == 2) Magic->Drop(this); else Magic->Click(this, D.Arg > 0); } break; case DDash: GoDash(D.Way); break; case DRope: TetherWho = D.Who; break; case DHot: Overheat(); break; case DToss: TossFx(); break; }
 }
 
 // ---------------------------------------------------------------- blows. Only the host ever settles one
