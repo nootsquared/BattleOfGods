@@ -35,7 +35,7 @@ namespace
 bool AHeroCharacter::Grounded(int32 C) { return C == CWave || C == CChariot || C == CStar; }
 static bool Low(int32 C) { return C == CWave || C == CChariot || C == CStar; }
 static bool High(const AHeroCharacter* O, const AHeroFx* Fx) { return O->GetActorLocation().Z > FBarrow::Ground(O->GetActorLocation(), Fx ? Fx->Ground : 0.f) + 600.f; }
-bool AHeroCharacter::Aimed(int32 C) { const int32 k = FHeroRules::KindOf(C); return k == 0 || C == CSteal || (k == 1 && C != CStill); }
+bool AHeroCharacter::Aimed(int32 C) { const int32 k = FHeroRules::KindOf(C); return k == 0 || C == CSteal || (k == 1 && C != CStill && C != CWall); }
 
 /** for the tests: what happens in a fight, one line each */
 static void Note(const AHeroCharacter* H, const TCHAR* What, float V = 0.f) { static const bool b = FParse::Param(FCommandLine::Get(), TEXT("Tally")); if (b) UE_LOG(LogTemp, Display, TEXT("HERO air %.2f %s %s %.1f"), H->GetWorld()->GetTimeSeconds(), *H->Called().Replace(TEXT(" "), TEXT("_")), What, V); }
@@ -87,7 +87,7 @@ bool AHeroCharacter::AirJump(const FVector& Wish)
 void AHeroCharacter::LiftFx() { if (!Fx) return; const FVector F = Spot(4); Fx->Bloom(PalGold, F, 210, .32f, 11, 11, .2f, .9f, Up, .8f); Fx->Dust(F, 22, 10, 700, 100, PalSand, 1.f, 0); Fx->Sparks(F, -Up, 18, 620, 260, PalGold, 1.1f, .4f); Fx->Say(TEXT("J2"), F, .55f, .75f); }
 
 // ---------------------------------------------------------------- who he has in front of his crosshair
-bool AHeroCharacter::CanDash() const { return Ru()[RDash] && (DashWait[0] <= 0.f || (Ru()[RDash] > 1 && DashWait[1] <= 0.f)); }
+bool AHeroCharacter::CanDash() const { return Ru()[RDash] && !Hunted() && (DashWait[0] <= 0.f || (Ru()[RDash] > 1 && DashWait[1] <= 0.f)); }
 bool AHeroCharacter::Arrived() const { return Clock - ArriveAt < PunchOpen && Prey_.IsValid() && !Prey_->bDown; }
 void AHeroCharacter::Face(const AHeroCharacter* O, float Dt, float Rate) { if (!O || !Controller) return; const FRotator A = Controller->GetControlRotation(), B = (O->GetActorLocation() + Up*20. - AimEye).Rotation(); if (FVector::Dist(O->GetActorLocation(), AimEye) < 90.) return; FRotator Q = FMath::RInterpTo(A, B, Dt, Rate); Q.Roll = 0.; const double p = FRotator::NormalizeAxis(Q.Pitch), p0 = FRotator::NormalizeAxis(A.Pitch); Q.Pitch = p0 + (FMath::Clamp(double(FRotator::NormalizeAxis(B.Pitch)), -30., 30.) - p0)*(1. - FMath::Exp(-Rate*Dt)); (void)p; Controller->SetControlRotation(Q); }        // never straight down on them: he would lose which way is which
 /** the left button. False: not yet, but keep it in mind */
@@ -124,10 +124,10 @@ bool AHeroCharacter::Turned(const AHeroCharacter* By, int32 C) const { return Th
 bool AHeroCharacter::Parry()
 {
 	if (bDown || bAway || bCalm || Frozen > 0.f || ParryT < ParryRest) return false; FThreat* Q = Threats.FindByPredicate([&](const FThreat& A) { return A.St == 0 && Clock >= A.Due - GreenFor && Clock <= A.Due + GreenLate; });
-	if (Q) { Note(this, TEXT("parry"), float(Q->Cast)); ParryT = 0.f; ParryRest = .10f; const int32 C = Q->Cast; AHeroCharacter* By = Q->By.Get(); Tell(DParry, uint8(C), FVector::ZeroVector, By); Turn_(By, C); return true; }
-	FThreat* E = Threats.FindByPredicate([](const FThreat& A) { return A.St == 0; }); if (E) { E->St = 2; E->Shut = Clock; Note(this, TEXT("early"), float(E->Cast)); } ParryT = 0.f; ParryRest = E ? .16f : .55f; if (Fx && Here()) Fx->Say(TEXT("S_UI_No"), GetActorLocation(), .5f); return false;
+	if (Q) { if (FMath::Abs(Clock - Q->Due) < FineFor) { FineAt = Clock; DashWait[0] = DashWait[1] = 0.f; Note(this, TEXT("perfect")); } Note(this, TEXT("parry"), float(Q->Cast)); ParryT = 0.f; ParryRest = .10f; const int32 C = Q->Cast; AHeroCharacter* By = Q->By.Get(); Tell(DParry, uint8(C), FVector::ZeroVector, By); Turn_(By, C); return true; }
+	FThreat* E = Threats.FindByPredicate([](const FThreat& A) { return A.St == 0; }); if (E) { E->St = 2; E->Shut = Clock; Note(this, TEXT("early"), float(E->Cast)); } ParryT = 0.f; ParryRest = E ? .30f : .80f; BadAt = Clock; BadHow = E ? 1 : Clock - LandAt < .45f ? 2 : 0; if (BadHow && Owns()) { Skin(PalFoe, .55f, .16f); FlinchN++; FlinchD = .30f; } if (Fx && Here()) { if (BadHow) { Fx->Say(TEXT("BlockWarp"), GetActorLocation(), .5f, .58f); KickCam(9.f); } else Fx->Say(TEXT("S_UI_No"), GetActorLocation(), .35f); } return false;
 }
-void AHeroCharacter::Landed_(const AHeroCharacter* By, int32 C) { for (FThreat& Q : Threats) if (Q.By == By && Q.Cast == C && Q.St != 1) { Q.St = 3; Q.Shut = Clock; } }
+void AHeroCharacter::Landed_(const AHeroCharacter* By, int32 C) { for (FThreat& Q : Threats) if (Q.By == By && Q.Cast == C && Q.St != 1) { Q.St = 3; Q.Shut = Clock; LandAt = Clock; } }
 /** pressed in the green, on every screen: his body answers at once, in the way that suits what is coming */
 void AHeroCharacter::Turn_(AHeroCharacter* By, int32 C)
 {
@@ -152,8 +152,9 @@ void AHeroCharacter::GoLock(AHeroCharacter* O, int32 Side)
 {
 	const float Ds = float(FVector::Dist(O->GetActorLocation(), GetActorLocation())); if (Act >= 0 && Magic) Magic->Stop(this); GoDash((O->GetActorLocation() - GetActorLocation()).GetSafeNormal()); KnockT = -1.f; DashTo = O; DashSide = Side; DashFor = FMath::Clamp(.20f + Ds/14000.f, DashLeast, DashMost); GetCharacterMovement()->MaxFlySpeed = 26000.f; bPunchDue = false; SpellDue = -1; ArriveAt = -9.f; O->Threat(this, KRush, DashFor);
 }
-/** still held to him: somebody a dash is locked on cannot simply dash off, he has to turn it away */
-bool AHeroCharacter::Hunted() const { return Threats.ContainsByPredicate([&](const FThreat& Q) { return Q.Cast == KRush && Q.St != 1 && Q.By.IsValid() && Q.By->IsDashing(); }); }
+/** something is locked on him and on its way: no dash gets him out of that. He turns it away, and then he can go */
+bool AHeroCharacter::Hunted() const { return Threats.ContainsByPredicate([&](const FThreat& Q) { return (Q.St == 0 || Q.St == 2) && Q.By.IsValid() && !Q.By->bDown && Clock < Q.Due + GreenLate; }); }
+void AHeroCharacter::Catch() { UCharacterMovementComponent* M = GetCharacterMovement(); if (KnockT >= 0.f) { M->Velocity *= Brake; KnockT = -1.f; } if (M->IsFalling() && !bDrop) { M->Velocity.Z = FMath::Max(M->Velocity.Z, -60.); Hang(.6f); } }
 void AHeroCharacter::LockStep(float Dt)
 {
 	AHeroCharacter* O = DashTo.Get(); if (!O || O->bDown) { EndDash(); DashTo = nullptr; return; } const FVector C = O->GetActorLocation(), Me = GetActorLocation(); FVector Off = -Flat(C - Me)*Beside; if (DashSide == 1) Off = Off*.45 + Up*150.; else if (DashSide == 2) Off = Off*.6 - Up*(O->GetCharacterMovement()->IsFalling() ? 130. : 0.);
@@ -178,5 +179,6 @@ void AHeroCharacter::GoPunch(AHeroCharacter* O, int32 Side)
 void AHeroCharacter::PunchLand()
 {
 	PunchAt = -9.f; AHeroCharacter* O = Prey_.Get(); if (!O || !Magic || O->bDown || O->Turned(this, KPunch) || FVector::Dist(O->GetActorLocation(), GetActorLocation()) > 760.) { Note(this, TEXT("whiff"), O ? float(FVector::Dist(O->GetActorLocation(), GetActorLocation()))*.01f : -1.f); return; } FollowT = Clock; const FVector D = Flat(O->GetActorLocation() - GetActorLocation()); const bool bUp = O->GetCharacterMovement()->IsFalling();
-	FHeroHit Q; Q.By = this; Q.Cast = KPunch; Q.Pal = PalGold; Q.From = GetActorLocation(); Q.bHeavy = Q.bNoBlock = true; Q.bCast = false; Q.Damage = 9.f; Q.Push = DashSide == 1 && bUp ? D*700. - Up*3600. : DashSide == 2 ? D*1300. + Up*2100. : D*4000. + Up*900.; Magic->Strike(O, Q); Magic->Boom(this, O, Q.Push.GetSafeNormal()); UCharacterMovementComponent* M = GetCharacterMovement(); M->Velocity = -D*480. + Up*(M->IsFalling() ? 160. : 0.); Hang(.9f);
+	FHeroHit Q; Q.By = this; Q.Cast = KPunch; Q.Pal = PalGold; Q.From = GetActorLocation(); Q.bHeavy = Q.bNoBlock = true; Q.bCast = false; Q.Damage = 9.f; Q.Push = DashSide == 1 && bUp ? D*700. - Up*3600. : DashSide == 2 ? D*1300. + Up*2100. : D*4000. + Up*900.; if (Magic->Strike(O, Q) == 2) Magic->Boom(this, O, Q.Push.GetSafeNormal());        // the burst is on whoever was hit, and only if he was
+	 UCharacterMovementComponent* M = GetCharacterMovement(); M->Velocity = -D*480. + Up*(M->IsFalling() ? 160. : 0.); Hang(.9f);
 }

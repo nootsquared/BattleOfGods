@@ -53,6 +53,16 @@ void AHeroMagic::Heal(AHeroCharacter* By, AHeroCharacter* Who, float Amt)
 	if (!Who || Who->bDown || Amt <= 0.f) return; if (By) Amt *= By->Ru().Mend(By->Act >= 0 ? By->Act : CSteal); const float Room = 100.f - Who->Health; if (!Who->Net()) Who->GetWell(Amt); else if (By && By->Owns()) { if (By->HasAuthority()) Who->GetWell(Amt); else By->ServerMend(Who, Amt); }
 	if (Room > .5f) { if (AHeroHUD* U = Screen(By)) U->Healed(Who, FMath::Min(Amt, Room)); if (Who != By) if (AHeroHUD* U = Screen(Who)) U->Healed(Who, FMath::Min(Amt, Room)); }
 }
+void AHeroMagic::Cure(AHeroCharacter* H, int32 Cast)
+{
+	const FVector P = H->GetActorLocation(); const float k = 1.f/FMath::Max(H->Ru().Mend(Cast), .01f); if (H->Owns()) H->Catch();
+	auto Shine_ = [&](AHeroCharacter* O, uint8 Pal, float Big) { const FVector Q = O->GetActorLocation(); for (int32 i = 0; i < 3; i++) { FFxSwirl& s = Fx->Swirl(i == 1 ? uint8(PalLight) : Pal, Q, (120.f + 40.f*i)*Big, 26.f, -90.f + 20.f*i, 95.f, .42f + .08f*i, 5, 1.5f, 10.f); s.On = O; } Fx->Sparks(Q - Up*50., Up, int32(26*Big), 620, 200, PalLight, 1.3f, .7f); Fx->Lamp(Q, Pal, 70, .35f, 1100); O->Skin(PalLight, .85f, .20f); O->Ln.Beat = 1.f; };
+	if (Cast == CRenew) { Heal(H, H, 15.f*k); Shine_(H, PalGold, 1.3f); Fx->Say(TEXT("RenewEnd"), P, 1.f, 1.f, H->GetRootComponent()); if (H->Here()) H->Flash(FLinearColor(1.f, .86f, .5f), .16f); return; }
+	if (Cast == CLight) { Fx->Bloom(PalLight, P, 420, .5f, 18, 14, .3f, .9f); Fx->Mark(GWave, PalLight, Floor(P), 1500, .7f); React(KLight, H, P, 1500.f); for (AHeroCharacter* O : TArray<AHeroCharacter*>(All)) if (O && O->Team == H->Team && !O->bDown && !O->bAway && FVector::Dist(O->GetActorLocation(), P) < 2500.) { Heal(H, O, 9.f*k); Shine_(O, PalLight, 1.f); } Fx->Say(TEXT("MendEnd"), P, 1.f, .9f, H->GetRootComponent()); return; }
+	// the friend who needs it most, wherever he is. Nobody there: half of it for himself
+	AHeroCharacter* B = nullptr; for (AHeroCharacter* O : All) if (O && O != H && O->Team == H->Team && !O->bDown && !O->bAway && O->Health < 98.f && FVector::Dist(O->GetActorLocation(), P) < 6000. && (!B || O->Health < B->Health)) B = O;
+	if (B) { const FVector T = B->GetActorLocation(), D = (T - P).GetSafeNormal(); for (int32 i = 0; i < 6; i++) Fx->Bloom(PalGold, FMath::Lerp(P, T, (i + 1)/7.), 70, .3f + .04f*i, 6, 7, .1f, .9f, D, .7f); Heal(H, B, 18.f*k); Shine_(B, PalGold, 1.2f); Fx->Say(TEXT("MendEnd"), T, 1.f); } else Heal(H, H, 9.f*k); Shine_(H, PalGold, .8f); Fx->Say(TEXT("MendPulse"), P, 1.f, 1.1f, H->GetRootComponent());
+}
 FTransform AHeroMagic::ShieldAt(const AHeroCharacter* H, bool) const
 {
 	static FTransform Rel; static bool bHave = false; const USkeletalMeshComponent* M = H->GetMesh(); if (!bHave && M && M->GetSkeletalMeshAsset()) { const FReferenceSkeleton& S = M->GetSkeletalMeshAsset()->GetRefSkeleton(); FTransform T = FTransform::Identity; for (int32 b = S.FindBoneIndex(TEXT("shield")); b >= 0; b = S.GetParentIndex(b)) T = T*S.GetRefBonePose()[b]; const FMatrix Sit(FVector(-.46829, -.64606, .60275), FVector(.68055, .17134, .71238), FVector(-.56352, .74381, .35944), FVector(53.618, 13.566, 120.207)); Rel = FTransform(Sit).GetRelativeTransform(T); bHave = true; }

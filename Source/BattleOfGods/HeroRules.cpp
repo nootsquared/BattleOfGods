@@ -39,12 +39,12 @@ const FRuleInfo& FHeroRules::Info(int32 i)
 		{ T_("Broken shield is back in"), 4, 1, { T_("2 seconds"), T_("5 seconds"), T_("8 seconds"), T_("12 seconds") } },
 		{ T_("Spell cooldowns"), 5, 1, { T_("Twice as long"), T_("Normal"), T_("Half"), T_("A third"), T_("Almost none") } },
 		{ T_("Everyone plays with"), 2, 0, { T_("Their own four"), T_("Random spells") } },
-		{ T_("Damage spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Control spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Defence spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Recon spells"), 1, 0, { T_("Off"), T_("On") } }, { T_("Heal spells"), 2, 1, { T_("Off"), T_("On") } },
+		{ T_("Damage spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Control spells"), 2, 1, { T_("Off"), T_("On") } }, { T_("Defence spells"), 1, 0, { T_("Off"), T_("On") } }, { T_("Recon spells"), 1, 0, { T_("Off"), T_("On") } }, { T_("Heal spells"), 2, 1, { T_("Off"), T_("On") } },
 		{ T_("Ultimate"), 1, 0, { T_("Off"), T_("On") } },
 		{ T_("Ultimate needs"), 6, 3, { T_("1 enemy's health"), T_("2 enemies' health"), T_("3 enemies' health"), T_("4 enemies' health"), T_("5 enemies' health"), T_("6 enemies' health") } },
 		{ T_("Ultimate starts full"), 2, 0, { T_("Off"), T_("On") } },
 		{ T_("Dashes"), 4, 2, { T_("None"), T_("One"), T_("Two"), T_("Endless") } },
-		{ T_("A dash is back in"), 4, 1, { T_("1 second"), T_("2 seconds"), T_("3 seconds"), T_("5 seconds") } },
+		{ T_("A dash is back in"), 4, 1, { T_("2 seconds"), T_("5 seconds"), T_("7 seconds"), T_("10 seconds") } },
 		{ T_("Gravity"), 2, 0, { T_("Normal"), T_("Low") } },
 		{ T_("A round is won by"), 1, 0, { T_("Last side standing") } },
 		{ T_("Time before a round"), 5, 0, { T_("3 seconds"), T_("10 seconds"), T_("20 seconds"), T_("40 seconds"), T_("60 seconds") } },
@@ -78,14 +78,14 @@ float FHeroRules::Push() const { static const float L[] = { 0.f, .5f, 1.f, 1.5f,
 float FHeroRules::Wait() const { static const float L[] = { 2.f, 1.f, .5f, .33f, .06f }; return Of_(L, (*this)[RWait]); }
 float FHeroRules::HeatSecs() const { static const float L[] = { 2.f, 3.f, 4.f, 6.f }; return Of_(L, (*this)[RHeatSecs]); }
 float FHeroRules::ShieldSecs() const { static const float L[] = { 2.f, 5.f, 8.f, 12.f }; return Of_(L, (*this)[RShieldBack]); }
-float FHeroRules::DashSecs() const { static const float L[] = { 1.f, 2.f, 3.f, 5.f }; return (*this)[RDash] == 3 ? .1f : Of_(L, (*this)[RDashBack])*(Slow() ? 1.25f : 1.f); }
+float FHeroRules::DashSecs() const { static const float L[] = { 2.f, 5.f, 7.f, 10.f }; return (*this)[RDash] == 3 ? .1f : Of_(L, (*this)[RDashBack])*(Slow() ? 1.25f : 1.f); }
 float FHeroRules::Limit() const { static const float L[] = { 0.f, 60.f, 120.f, 180.f, 300.f, 600.f }; if (Flame() && Plain(RTime)) return AHeroState::FireRound; if (Totems() && !(*this)[RTime]) return 300.f; return Of_(L, (*this)[RTime]); }
 float FHeroRules::Gap() const { static const float Dev = [] { float q = -1.f; FParse::Value(FCommandLine::Get(), TEXT("Gap="), q); return q; }(); static const float L[] = { 3.4f, 10.f, 20.f, 40.f, 60.f }; return Dev > 0.f ? Dev : Flame() && Plain(RGap) ? 30.f : Of_(L, (*this)[RGap]); }
 int32 FHeroRules::Goal() const { static const int32 L[] = { 0, 1, 3, 5, 7, 10, 15, 25 }; return L[FMath::Clamp((*this)[RTo], 0, 7)]; }
 float FHeroRules::Back() const { static const float L[] = { 0.f, 3.f, 6.f, 10.f }; return Of_(L, (*this)[RBack]); }
 int32 FHeroRules::KindOf(int32 C)
 {
-	switch (C) { case CIce: case CQuake: case CSnap: case CTether: case CSmoke: case CCage: case CFlip: case CStill: return 1; case CSanc: case CWall: case CBronze: case CMirror: return 2; case CPrints: case CEye: case CCry: case CBorrow: return 3; case CMend: case CLight: case CRenew: case CSteal: return 4; case CArrow: return -1; default: return C >= 0 && C < CastN ? 0 : -1; }
+	switch (C) { case CIce: case CQuake: case CSnap: case CTether: case CSmoke: case CCage: case CFlip: case CStill: case CWall: return 1; case CSanc: case CBronze: case CMirror: return 2; case CPrints: case CEye: case CCry: case CBorrow: return 3; case CMend: case CLight: case CRenew: case CSteal: return 4; case CArrow: return -1; default: return C >= 0 && C < CastN ? 0 : -1; }
 }
 bool FHeroRules::Bans(int32 C) const { const int32 k = KindOf(C); if (k == 0 && Spear() && C <= CStatue) return true; return k >= 0 && !(*this)[RKind0 + k]; }
 

@@ -127,7 +127,7 @@ void AHeroMagic::Parried(AHeroCharacter* Who, AHeroCharacter* By, int32 Cast, co
 }
 void AHeroMagic::Boom(AHeroCharacter* By, AHeroCharacter* Who, const FVector& D)
 {
-	const FVector P = Who->GetActorLocation(), G0 = Floor(P); const bool bSlam = D.Z < -.95; Fx->Shell(Ball, PalLight, P, FVector(.3f), FVector(3.6f), .18f); for (int i = 0; i < 4; i++) After(i*.035f, [this, P, D, i] { Fx->Bloom(i%2 ? PalLight : PalGold, P + D*(i*230.), 330.f - 40.f*i, .34f, 16, 7, .05f, .9f, D, .95f); });
+	const TWeakObjectPtr<AHeroCharacter> W_ = Who; const FVector P = Who->GetActorLocation(), G0 = Floor(P); const bool bSlam = D.Z < -.95; Fx->Shell(Ball, PalLight, P, FVector(.3f), FVector(3.6f), .18f); for (int i = 0; i < 4; i++) After(i*.035f, [this, P, D, i, W_] { Fx->Bloom(i%2 ? PalLight : PalGold, W_.IsValid() ? W_->GetActorLocation() - D*(i*60.) : P, 330.f - 40.f*i, .34f, 16, 7, .05f, .9f, D, .95f); });
 	Fx->Sparks(P, D, 60, 2600, 380, PalGold, 1.8f, .6f); Fx->Lamp(P, PalLight, 200, .22f, 2000); Fx->Shake(P, bSlam ? .8f : .6f, 3200); Fx->Say(TEXT("FistHit"), P, 1.f, bSlam ? .8f : 1.f); HitStop(.09f); if (P.Z < G0.Z + 260. || bSlam) { Fx->Mark(GWave, PalSand, G0, bSlam ? 1100 : 700, .6f); Fx->Dust(G0, 80, 22, 1500, 170, PalSand, 1.5f, 120); } if (bSlam) { Fx->Mark(GCrack, PalGold, G0, 700, 6.f, .06f); Upheave(G0, 260, 12, 1.1f, .9f, 3.f); }
 	for (AHeroCharacter* O : { By, Who }) if (O && O->Here()) { O->Shock(P, 1.3f); O->Rush = 1.f; O->InkFlash(.09f); O->KickCam(-60.f); }
 }
