@@ -70,7 +70,10 @@ void FHeroOnline::NewId()
 	if (!G) return; EOS_Connect_CreateDeviceIdOptions D = {}; D.ApiVersion = 1; D.DeviceModel = PLATFORM_MAC ? "Mac" : "PC"; EOS_Connect_CreateDeviceId(G->Connect, &D, nullptr, &FHeroOnlineCalls::Device);
 }
 void FHeroOnline::Login() { if (!G) return; EOS_Connect_Credentials C = {}; C.ApiVersion = 1; C.Token = nullptr; C.Type = EOS_EExternalCredentialType::EOS_ECT_DEVICEID_ACCESS_TOKEN; EOS_Connect_UserLoginInfo U = {}; U.ApiVersion = 2; U.DisplayName = "Player"; EOS_Connect_LoginOptions L = {}; L.ApiVersion = 2; L.Credentials = &C; L.UserLoginInfo = &U; EOS_Connect_Login(G->Connect, &L, nullptr, &FHeroOnlineCalls::Logged); }
-void FHeroOnline::Sleep() { if (!G) return; Close(); bReady = false; if (G->Fresh) EOS_Connect_RemoveNotifyAuthExpiration(G->Connect, G->Fresh); if (G->Sockets) { G->Sockets->Shutdown(); G->Sockets.Reset(); } G.Reset(); bAsked = false; }
+void FHeroOnline::Sleep() { if (!G) return; Close(); bReady = false; if (G->Fresh) EOS_Connect_RemoveNotifyAuthExpiration(G->Connect, G->Fresh); bAsked = false;
+	Last = G; G.Reset();        // kept for now: the engine lets go of the match's connection after this and still needs the sockets then
+}
+void FHeroOnline::End() { Sleep(); if (Last && Last->Sockets) { Last->Sockets->Shutdown(); Last->Sockets.Reset(); } Last.Reset(); }
 void FHeroOnline::Open(const FString& Code, int32 Max)
 {
 	if (!bReady || G->bOpening) return; G->Code = Code; G->bOpening = true; EOS_Lobby_CreateLobbyOptions C = {}; C.ApiVersion = 10; C.LocalUserId = G->Utils->Me; C.MaxLobbyMembers = Max; C.PermissionLevel = EOS_ELobbyPermissionLevel::EOS_LPL_PUBLICADVERTISED; C.BucketId = "BattleOfGods1"; C.bDisableHostMigration = EOS_TRUE; EOS_Lobby_CreateLobby(G->Lobby, &C, nullptr, &FHeroOnlineCalls::Opened);

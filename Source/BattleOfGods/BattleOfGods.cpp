@@ -1,2 +1,4 @@
 #include "Modules/ModuleManager.h"
-IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, BattleOfGods, "BattleOfGods");
+#include "HeroOnline.h"
+class FBattleOfGodsModule : public FDefaultGameModuleImpl { public: virtual void ShutdownModule() override { FHeroOnline::Get().End(); } };
+IMPLEMENT_PRIMARY_GAME_MODULE(FBattleOfGodsModule, BattleOfGods, "BattleOfGods");
