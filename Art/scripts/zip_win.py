@@ -9,16 +9,25 @@ NOTE="""BATTLE OF GODS
    The first time you host or play a quick match, Windows asks about the network. Allow private networks.
 
 HOW IT WORKS
-Two against two. Last side standing takes the round, first to 5 points wins.
+Two against two, a new arena every round. Last side standing takes the round, first to 5 points wins.
 Solo: you and bots.
 Online, Quick match: whoever is on, bots take the empty places.
 Online, Custom game: Host shows a five letter code. Friends choose Custom game, Join with code, and type it.
 Everyone needs the same version of the game. In this version quick match and codes work between people on the same network.
 
 CONTROLS
-WASD move, mouse aims, left click strikes, right click shield, Shift dash, Space jump, Ctrl crouch
-Scroll picks a spell and E casts it, or press 1 to 4. Q is the Divine Arrow, once you have done enough damage.
-B changes your spells between rounds. Tab shows the score, M the map.
+WASD         move, forward is a sprint
+Space        jump, again in the air to go higher
+Ctrl         in the air: drop
+Left click   your attack, or the spell you picked
+1            your attack
+2 to 5       pick a spell. Heals go off as soon as you press the key
+Shift        dash at the enemy you have marked. You have two. Click on the way in to smash them away
+Right click  parry. A dial shows over the head of whoever attacks you: click when the needle is in the green
+B            change your spells between rounds
+Tab, M       score, map
+
+You cannot dash while an attack is locked on you. Parry it first.
 """
 with zipfile.ZipFile(O,"w",zipfile.ZIP_DEFLATED,compresslevel=3) as z:
     z.writestr("Battle of Gods/READ ME.txt",NOTE.replace("\n","\r\n")); z.write(r"C:\BattleOfGods\CREDITS.md","Battle of Gods/CREDITS.txt")
