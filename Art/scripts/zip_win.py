@@ -13,7 +13,7 @@ Two against two, a new arena every round. Last side standing takes the round, fi
 Solo: you and bots.
 Online, Quick match: whoever is on, bots take the empty places.
 Online, Custom game: Host shows a five letter code. Friends choose Custom game, Join with code, and type it.
-Everyone needs the same version of the game. In this version quick match and codes work between people on the same network.
+Everyone needs the same version of the game. Codes and quick match work over the internet, from any house. No account needed.
 
 CONTROLS
 WASD         move, forward is a sprint

@@ -23,6 +23,7 @@ struct FHeroOnlineCalls
 	static void In(EOS_ProductUserId Me) { FHeroOnline& O = FHeroOnline::Get(); O.G->Utils->Me = Me; if (!O.G->Sockets) { O.G->Sockets = MakeShared<FSocketSubsystemEOS>(O.G->P, O.G->Utils); FString E; O.G->Sockets->Init(E); } O.bReady = true; O.Trouble.Reset(); }
 	static void Fail(const TCHAR* What, EOS_EResult R) { FHeroOnline& O = FHeroOnline::Get(); Say(What, R); O.bReady = false; O.bAsked = false; O.AskAgain = FPlatformTime::Seconds() + 15.; O.Trouble = TEXT("Can't reach the online service"); }
 	static void EOS_CALL Device(const EOS_Connect_CreateDeviceIdCallbackInfo* D) { if (D->ResultCode == EOS_EResult::EOS_Success || D->ResultCode == EOS_EResult::EOS_DuplicateNotAllowed) FHeroOnline::Get().Login(); else Fail(TEXT("guest identity"), D->ResultCode); }
+	static void EOS_CALL Gone(const EOS_Connect_DeleteDeviceIdCallbackInfo* D) { Say(TEXT("new guest"), D->ResultCode); FHeroOnline::Get().NewId(); }
 	static void EOS_CALL Logged(const EOS_Connect_LoginCallbackInfo* D)
 	{
 		FHeroOnline& O = FHeroOnline::Get(); if (!O.G) return; if (D->ResultCode == EOS_EResult::EOS_Success) { Say(TEXT("signed in"), D->ResultCode); In(D->LocalUserId); return; }
@@ -58,7 +59,15 @@ void FHeroOnline::Wake()
 {
 	if (bReady || bAsked || !Has() || FPlatformTime::Seconds() < AskAgain) return; bAsked = true; IEOSSDKManager* M = IEOSSDKManager::Get(); if (!M || !M->IsInitialized()) { Trouble = TEXT("The online service did not start"); return; }
 	if (!G) { G = MakeShared<FGuts>(); G->Utils = MakeShared<FUtils, ESPMode::ThreadSafe>(); FEOSSDKPlatformConfig C; C.Name = TEXT("BattleOfGods"); C.ProductId = Id(TEXT("ProductId")); C.SandboxId = Id(TEXT("SandboxId")); C.DeploymentId = Id(TEXT("DeploymentId")); C.ClientId = Id(TEXT("ClientId")); C.ClientSecret = Id(TEXT("ClientSecret")); C.bDisableOverlay = C.bDisableSocialOverlay = true; C.bEnableRTC = false; C.bLoadingInEditor = GIsEditor; M->AddPlatformConfig(C, true); G->P = M->CreatePlatform(C.Name); if (!G->P) { G.Reset(); bAsked = false; AskAgain = FPlatformTime::Seconds() + 30.; Trouble = TEXT("The online service refused the game's ids"); return; } G->Connect = EOS_Platform_GetConnectInterface(*G->P); G->Lobby = EOS_Platform_GetLobbyInterface(*G->P); EOS_Connect_AddNotifyAuthExpirationOptions N = {}; N.ApiVersion = 1; G->Fresh = EOS_Connect_AddNotifyAuthExpiration(G->Connect, &N, nullptr, &FHeroOnlineCalls::Stale); }
-	EOS_Connect_CreateDeviceIdOptions D = {}; D.ApiVersion = 1; D.DeviceModel = PLATFORM_MAC ? "Mac" : "PC"; EOS_Connect_CreateDeviceId(G->Connect, &D, nullptr, &FHeroOnlineCalls::Device);
+#if !UE_BUILD_SHIPPING
+	// for the tests: a second copy on this machine comes in as somebody else
+	if (FParse::Param(FCommandLine::Get(), TEXT("FreshId"))) { EOS_Connect_DeleteDeviceIdOptions X = {}; X.ApiVersion = 1; EOS_Connect_DeleteDeviceId(G->Connect, &X, nullptr, &FHeroOnlineCalls::Gone); return; }
+#endif
+	NewId();
+}
+void FHeroOnline::NewId()
+{
+	if (!G) return; EOS_Connect_CreateDeviceIdOptions D = {}; D.ApiVersion = 1; D.DeviceModel = PLATFORM_MAC ? "Mac" : "PC"; EOS_Connect_CreateDeviceId(G->Connect, &D, nullptr, &FHeroOnlineCalls::Device);
 }
 void FHeroOnline::Login() { if (!G) return; EOS_Connect_Credentials C = {}; C.ApiVersion = 1; C.Token = nullptr; C.Type = EOS_EExternalCredentialType::EOS_ECT_DEVICEID_ACCESS_TOKEN; EOS_Connect_UserLoginInfo U = {}; U.ApiVersion = 2; U.DisplayName = "Player"; EOS_Connect_LoginOptions L = {}; L.ApiVersion = 2; L.Credentials = &C; L.UserLoginInfo = &U; EOS_Connect_Login(G->Connect, &L, nullptr, &FHeroOnlineCalls::Logged); }
 void FHeroOnline::Sleep() { if (!G) return; Close(); bReady = false; if (G->Fresh) EOS_Connect_RemoveNotifyAuthExpiration(G->Connect, G->Fresh); if (G->Sockets) { G->Sockets->Shutdown(); G->Sockets.Reset(); } G.Reset(); bAsked = false; }
