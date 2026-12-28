@@ -15,7 +15,7 @@ namespace
 {
 	const FVector Up = FVector::UpVector;
 	constexpr float HangMost = 2.5f, HangG = .12f, SecondJump = 1050.f, ShotLift = 620.f, ShotFade = .55f, DropV = -3000.f, Brake = .35f;
-	constexpr float DashLeast = .28f, DashMost = .62f, Beside = 165.f, PunchWind = .18f, PunchOpen = 1.f;
+	constexpr float DashLeast = .32f, DashMost = .62f, Beside = 165.f, PunchWind = .18f, SmashIn = .12f, SmashLag = .06f, PunchOpen = 1.f;
 	FVector Flat(const FVector& V) { return FVector(V.X, V.Y, 0).GetSafeNormal(1e-4, FVector::ForwardVector); }
 	/** how far a spell can be aimed at somebody, and how long after the button it reaches him: so much, and so much more for every metre */
 	struct FReach { float Far, Base, PerM; };
@@ -150,7 +150,8 @@ bool AHeroCharacter::LockDash(AHeroCharacter* O)
 }
 void AHeroCharacter::GoLock(AHeroCharacter* O, int32 Side)
 {
-	const float Ds = float(FVector::Dist(O->GetActorLocation(), GetActorLocation())); if (Act >= 0 && Magic) Magic->Stop(this); GoDash((O->GetActorLocation() - GetActorLocation()).GetSafeNormal()); KnockT = -1.f; DashTo = O; DashSide = Side; DashFor = FMath::Clamp(.20f + Ds/14000.f, DashLeast, DashMost); GetCharacterMovement()->MaxFlySpeed = 26000.f; bPunchDue = false; SpellDue = -1; ArriveAt = -9.f; O->Threat(this, KRush, DashFor);
+	const float Ds = float(FVector::Dist(O->GetActorLocation(), GetActorLocation())); if (Act >= 0 && Magic) Magic->Stop(this); GoDash((O->GetActorLocation() - GetActorLocation()).GetSafeNormal()); KnockT = -1.f; DashTo = O; DashSide = Side; DashFor = FMath::Clamp(.20f + Ds/14000.f, DashLeast, DashMost); GetCharacterMovement()->MaxFlySpeed = 26000.f; bPunchDue = false; SpellDue = -1; ArriveAt = -9.f; O->Threat(this, KRush, DashFor + SmashIn);        // what counts is when the blow behind it lands
+	
 }
 /** something is locked on him and on its way: no dash gets him out of that. He turns it away, and then he can go */
 bool AHeroCharacter::Hunted() const { return Threats.ContainsByPredicate([&](const FThreat& Q) { return (Q.St == 0 || Q.St == 2) && Q.By.IsValid() && !Q.By->bDown && Clock < Q.Due + GreenLate; }); }
@@ -173,12 +174,12 @@ bool AHeroCharacter::Punch()
 }
 void AHeroCharacter::GoPunch(AHeroCharacter* O, int32 Side)
 {
-	Prey_ = O; DashSide = Side & 3; const bool bThrough = Side & 4; const float Wd = bThrough ? .10f : PunchWind + .10f; PunchAt = Clock + Wd; if (!bThrough) O->Threat(this, KPunch, Wd);        // straight through from the dash there was one chance, and that was the dash. Whoever waits gives them another
+	Prey_ = O; DashSide = Side & 3; const bool bThrough = Side & 4; const float Wd = bThrough ? SmashIn + SmashLag : .46f; PunchAt = Clock + Wd; if (!bThrough) O->Threat(this, KPunch, Wd);        // straight through from the dash there was one chance, and that was the dash. Whoever waits gives them another
 	 Combo = 2; CastCount++; CastAt = Clock; Rest_ = .55f; if (Fx) { Fx->Swirl(PalGold, Spot(2), 120, 8, -20, 20, PunchWind, 8, 1.3f, 10).On = this; Fx->Say(TEXT("FistWind"), GetActorLocation(), .8f, 1.3f, GetRootComponent()); }
 }
 void AHeroCharacter::PunchLand()
 {
 	PunchAt = -9.f; AHeroCharacter* O = Prey_.Get(); if (!O || !Magic || O->bDown || O->Turned(this, KPunch) || FVector::Dist(O->GetActorLocation(), GetActorLocation()) > 760.) { Note(this, TEXT("whiff"), O ? float(FVector::Dist(O->GetActorLocation(), GetActorLocation()))*.01f : -1.f); return; } FollowT = Clock; const FVector D = Flat(O->GetActorLocation() - GetActorLocation()); const bool bUp = O->GetCharacterMovement()->IsFalling();
-	FHeroHit Q; Q.By = this; Q.Cast = KPunch; Q.Pal = PalGold; Q.From = GetActorLocation(); Q.bHeavy = Q.bNoBlock = true; Q.bCast = false; Q.Damage = 9.f; Q.Push = DashSide == 1 && bUp ? D*700. - Up*3600. : DashSide == 2 ? D*1300. + Up*2100. : D*4000. + Up*900.; if (Magic->Strike(O, Q) == 2) Magic->Boom(this, O, Q.Push.GetSafeNormal());        // the burst is on whoever was hit, and only if he was
+	FHeroHit Q; Q.By = this; Q.Cast = KPunch; Q.Pal = PalGold; Q.From = GetActorLocation(); Q.bHeavy = Q.bNoBlock = true; Q.bCast = false; Q.Damage = 9.f; Q.Push = DashSide == 1 && bUp ? D*700. - Up*3600. : DashSide == 2 ? D*1300. + Up*2100. : D*4000. + Up*900.; if (Magic->Strike(O, Q) == 2) O->Landed_(this, KRush), Magic->Boom(this, O, Q.Push.GetSafeNormal());        // the burst is on whoever was hit, and only if he was
 	 UCharacterMovementComponent* M = GetCharacterMovement(); M->Velocity = -D*480. + Up*(M->IsFalling() ? 160. : 0.); Hang(.9f);
 }
