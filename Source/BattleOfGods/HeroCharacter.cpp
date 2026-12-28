@@ -1,6 +1,7 @@
 #include "HeroCharacter.h"
 #include "HeroRules.h"
 #include "HeroMap.h"
+#include "HeroArena.h"
 #include "HeroAnim.h"
 #include "HeroCape.h"
 #include "HeroDash.h"
@@ -352,6 +353,12 @@ void AHeroCharacter::Demo(float Dt)
 		if (DemoName == TEXT("airui"))
 		{
 			static int32 n = 0; static float At = .5f; bPlay = true; AHeroHUD* U = Cast<AHeroHUD>(PC->GetHUD()); if (!U || T < At) return; static const int32 G[] = { 303, 204, 0, 203, 302, 304, 204, 313 }; if (n%2 == 0 && n/2 < 8) { if (G[n/2]) U->DemoGo(G[n/2]); U->DemoAt(960, 1050); At = T + 1.6f; } else if (n/2 < 8) { FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/BattleOfGods/Saved/Hero/airui_%d.png"), n/2), true, false); At = T + .2f; } else FPlatformMisc::RequestExit(false); n++; return;
+		}
+		if (DemoName == TEXT("airmaps"))        // every arena once: from above, and as he sees it
+		{
+			static int32 n = 0, One = -2; static float At = .2f; if (One == -2) { One = -1; FParse::Value(FCommandLine::Get(), TEXT("Area="), One); } if (T < At) return; const int32 Many_ = One >= 0 ? 4 : 12, k = n/3; if (k >= Many_) { FPlatformMisc::RequestExit(false); return; } bPosed = true; const int32 Cd_ = One >= 0 ? AHeroArena::Code(One, k) : AHeroArena::Code(k, k*3%20);
+			if (n%3 == 0) { AHeroArena::Get(GetWorld(), true)->Show(Cd_); SetActorLocation(FVector(-1400, 0, 95), false, nullptr, ETeleportType::TeleportPhysics); PoseAt = FVector(-11200, 1500, 4300); PoseRot = (FVector(1200, 0, -600) - PoseAt).Rotation(); PoseFov = 78.f; At = T + 1.1f; } else if (n%3 == 1) { FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/BattleOfGods/Saved/Hero/airmaps_%02d_a.png"), k), true, false); At = T + .1f; } else { static bool bB = false; if (!bB) { bB = true; PoseAt = FVector(-1900, -120, 260); PoseRot = FRotator(-1, 8, 0); PoseFov = 85.f; At = T + .7f; return; } bB = false; FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("C:/BattleOfGods/Saved/Hero/airmaps_%02d_b.png"), k), true, false); At = T + .1f; }
+			n++; return;
 		}
 		if (DemoName == TEXT("airr"))        // running flat out, seen from beside, behind and in front
 		{

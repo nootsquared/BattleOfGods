@@ -9,7 +9,7 @@ class UInstancedStaticMeshComponent; class UStaticMeshComponent; class UStaticMe
 /** the plan of the map, read once from Content/Barrow/Data/barrow.bin. All world positions are centimetres; the plan's east is the world's Y, its north the world's X */
 struct BATTLEOFGODS_API FBarrow
 {
-	enum EThing : int32 { RootsB, RootsS, GateJ, GateL, ThingN, Pillar = 4 }; static FVector LiftAt(int32 i);        // two walls of roots, two gates
+	enum EThing : int32 { RootsB, RootsS, GateJ, GateL, ThingN, Pillar = 4 }; static FVector LiftAt(int32 i); /** one of the full arenas: flat from wall to wall, with these standing on it */ struct FPost { FVector P; float Hx, Hy, Yaw, H; }; static inline TArray<FPost> Posts; static inline bool bFlat = false; static void Flatten(bool b);        // two walls of roots, two gates
 	static constexpr float Z0 = -880.f; static bool bOn;                  // on while people fight in it
 	static constexpr float GateAt[2] = { -86.25f, 78.6f }; static constexpr float GateFoot = 3.36f; /** the doors of both starts are down */ static bool bPen[2]; /** up in his own start, behind the doors */ static bool Inside(const FVector& P) { return FMath::Abs(P.Y) < 1350. && (P.X < GateAt[0]*100. - 20. || P.X > GateAt[1]*100. + 20.); } static bool Load(); static FVector W(double E, double N, double Z = 0) { return FVector(N*100., E*100., Z*100. + Z0); }
 	/** the ground under a point; Flat when we are in the open arena */

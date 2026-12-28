@@ -74,6 +74,13 @@ bool FBarrow::Load()
 	}
 	Weave(); UE_LOG(LogTemp, Display, TEXT("HERO map: plan %d, %d spots"), n, G.Names.Num()); return true;
 }
+void FBarrow::Flatten(bool b)
+{
+	bFlat = bOn = b; Fence(-1, 0.f); if (!b) return; constexpr int32 n = 977; constexpr int16 Lv = 880; const int32 N = n*n; if (G.n != n || G.R != 122.f) { G.n = n; G.C = .25f; G.R = 122.f; } G.Names.Reset(); G.Fl.Init(Lv, N); G.Top.Init(Lv, N); G.Roof.Init(9999, N); G.Cov.Init(0, N); G.Zn.Init(255, N); G.Flag.Init(0, N); Lump.Reset(); Lumps.Reset(); for (auto& l : AHeroMap::LiftCells) l.Reset();
+	for (int32 y = 0; y < n; y++) for (int32 x = 0; x < n; x++) { const float e = x*G.C - G.R, k = y*G.C - G.R; if (e*e + k*k > 121.4f*121.4f) { G.Fl[y*n + x] = None; G.Top[y*n + x] = Lv + 2100; } }
+	for (const FPost& p : Posts) { const float a = FMath::DegreesToRadians(p.Yaw), ca = FMath::Cos(a), sa = FMath::Sin(a), r = FMath::Sqrt(p.Hx*p.Hx + p.Hy*p.Hy)*.01f, px = float(p.P.X)*.01f, py = float(p.P.Y)*.01f; for (int32 y = G.I(px - r); y <= G.I(px + r); y++) for (int32 x = G.I(py - r); x <= G.I(py + r); x++) { if (!G.In(x, y)) continue; const float dx = y*G.C - G.R - px, dy = x*G.C - G.R - py; if (FMath::Abs(dx*ca + dy*sa) < p.Hx*.01f && FMath::Abs(dy*ca - dx*sa) < p.Hy*.01f && G.Fl[y*n + x] != None) { G.Cov[y*n + x] = 7; Lump.Add(y*n + x, p.H); } } }
+	Weave();
+}
 float FBarrow::Ground(const FVector& P, float Flat)
 {
 	if (!bOn) return Flat; const double x = (P.Y*.01 + G.R)/G.C, y = (P.X*.01 + G.R)/G.C; const int32 i = FMath::FloorToInt(x), j = FMath::FloorToInt(y); if (i < 0 || j < 0 || i >= G.n - 1 || j >= G.n - 1) return Z0 + 880.f; const int32 c0 = FMath::RoundToInt(y)*G.n + FMath::RoundToInt(x); auto V = [&](int32 c) { return float(G.Fl[c] == None ? G.Top[c] : G.Fl[c]); }; const float h = V(c0); float s = 0, w = 0; const float fx = float(x - i), fy = float(y - j);

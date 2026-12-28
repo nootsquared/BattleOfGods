@@ -1,4 +1,5 @@
 #include "HeroRules.h"
+#include "HeroArena.h"
 #include "HeroTotem.h"
 #include "HeroFire.h"
 #include "HeroCast.h"
@@ -15,7 +16,7 @@ CSV_DECLARE_CATEGORY_EXTERN(Hero);
 const FRuleInfo& FHeroRules::Info(int32 i)
 {
 	static const FRuleInfo L[RuleN] = {
-		{ T_("Map"), 2, 1, { T_("Under the Floor"), T_("Colosseum") } },
+		{ T_("Map"), 2, 0, { T_("Every arena"), T_("Colosseum") } },
 		{ T_("Bots on your side"), PerSide + 1, 1, { T_("None"), T_("1"), T_("2") } },
 		{ T_("Bots against you"), PerSide + 1, PerSide, { T_("None"), T_("1"), T_("2") } },
 		{ T_("Your bots are"), 4, 1, { T_("Easy"), T_("Normal"), T_("Hard"), T_("Brutal") } },
@@ -94,7 +95,7 @@ void AHeroState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 AHeroState* AHeroState::Get(const UObject* O) { const UWorld* W = O ? O->GetWorld() : nullptr; return W ? W->GetGameState<AHeroState>() : nullptr; }
 const FHeroRules& AHeroState::Of(const UObject* O) { static const FHeroRules Usual; const AHeroState* S = Get(O); return S ? S->Rules : Usual; }
 // two sides looking at each other across the sand, farther apart the more of them there are
-FVector AHeroState::Seat(int32 Side, int32 k, int32 Most, float Z) { if (FBarrow::bOn) return FBarrow::Spawn(Side, k) + FVector(0, 0, 94); return FVector((Side ? 1. : -1.)*(Most <= 1 ? 1100. : Most == 2 ? 1400. : 2000.), ((k + 1)/2)*(k%2 ? 320. : -320.), Z); }
+FVector AHeroState::Seat(int32 Side, int32 k, int32 Most, float Z) { if (FBarrow::bOn && !FBarrow::bFlat) return FBarrow::Spawn(Side, k) + FVector(0, 0, 94); return FVector((Side ? 1. : -1.)*(Most <= 1 ? 1100. : Most == 2 ? 1400. : 2000.), ((k + 1)/2)*(k%2 ? 320. : -320.), Z); }
 void AHeroState::Bots(const int32 (&People)[2], int32 (&Out)[2]) const
 {
 	for (int s = 0; s < 2; s++) Out[s] = FMath::Clamp(Rules[s ? RFoes : RMates], 0, FMath::Max(0, PerSide - People[s])); if (!Rules[RFill]) return; const int32 a = People[0] + Out[0], b = People[1] + Out[1], s = a < b ? 0 : 1; Out[s] += FMath::Max(0, FMath::Min(FMath::Abs(a - b), PerSide - People[s] - Out[s]));
@@ -111,11 +112,11 @@ void AHeroState::Pull(int32 i)
 	const float N = float(GetServerWorldTimeSeconds()); if (!HasAuthority() || i < 2 || i > 3 || N - PullAt[i] < 1.2f) return; PullAt[i] = N; Shut ^= 1 << i; ForceNetUpdate();
 }
 float AHeroState::Hold() { static const float S = [] { float q = HoldSecs; FParse::Value(FCommandLine::Get(), TEXT("Hold="), q); return q; }(); return S; }
-float AHeroState::Ring() const { if (OverAt == 0.f || Area >= FBarrow::Parts) return RingFrom; const float R = FBarrow::Part(Area).R*100.f; return Rules.Rounds() ? FMath::Lerp(R, RingEnd, FMath::Clamp((Ago(OverAt) - PourSecs - Hold())/CloseSecs, 0.f, 1.f)) : R; }
+float AHeroState::Ring() const { if (OverAt == 0.f || Rules.Many() || Area >= FBarrow::Parts) return RingFrom; const float R = FBarrow::Part(Area).R*100.f; return Rules.Rounds() ? FMath::Lerp(R, RingEnd, FMath::Clamp((Ago(OverAt) - PourSecs - Hold())/CloseSecs, 0.f, 1.f)) : R; }
 /** who starts where: the two starts change hands every round */
 void AHeroState::Seats()
 {
-	if (!FBarrow::bOn) return; Atk = uint8(FMath::Max(Round, 1)%2); // everybody looks the way he would walk to the others
+	if (!FBarrow::bOn || FBarrow::bFlat) return; Atk = uint8(FMath::Max(Round, 1)%2); // everybody looks the way he would walk to the others
 	float Yw[2] = { 0.f, 180.f }; if (FBarrow::Reg >= 0) for (int s = 0; s < 2; s++) { const FVector A = FBarrow::Spawn(s, 0), B = FBarrow::Spawn(1 - s, 0); FVector To = FBarrow::RegC; TArray<FVector> Pt; TArray<uint8> Gp; if (FBarrow::Path(A + FVector(0, 0, 90), B + FVector(0, 0, 90), Pt, Gp)) for (const FVector& q : Pt) if (FVector::Dist2D(q, A) > 500.) { To = q; break; } Yw[s] = float((To - A).Rotation().Yaw); }
 	 int32 k[2] = {}; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed) { const int32 t = I->Team ? 1 : 0, s = t == Atk ? 0 : 1; I->Home = FBarrow::Spawn(s, k[t]++) + FVector(0, 0, 94); I->HomeYaw = Yw[s]; }
 }
@@ -174,13 +175,7 @@ void AHeroState::Fresh() { if (HasAuthority()) { const float N = float(GetServer
 /** every machine lays the map out for itself, as soon as it knows which one it is */
 void AHeroState::Lay()
 {
-	const bool bWant = Stage != SOff && Rules[RMap] == 0; FBarrow::Fence(bWant && Area < FBarrow::Parts ? int32(Area) : -1, Ring()); if (bWant != bLaid) { bLaid = bWant; if (AHeroMap* M = AHeroMap::Get(GetWorld(), bWant)) M->Show(bWant); Seen = Shut; if (AHeroMap* M = AHeroMap::Get(GetWorld())) for (int i = 0; i < 4; i++) M->Set(i, (Shut >> i) & 1, true);
-		// on a friend's machine he may have been put in his place before the map was there, at the wrong height: once more, now that it is
-		if (bWant && GetNetMode() == NM_Client && (Stage == SReady || Stage == SFight)) for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (I->IsLocallyControlled() && !I->bDown && !I->bAway && !I->Home.IsNearlyZero()) { I->PlaceAt(I->Home, I->HomeYaw); if (Stage == SReady) I->Rise(); UE_LOG(LogTemp, Display, TEXT("HERO net: the map came after him, placed again at %.0f"), I->GetActorLocation().Z*.01); } }
-	if (AHeroTotems* A = AHeroTotems::Get(GetWorld(), bLaid)) A->Show(bLaid && FBarrow::bOn && !Rules.Flame());
-	if (AHeroFires* A = AHeroFires::Get(GetWorld(), bLaid && Rules.Flame())) A->Show(bLaid && FBarrow::bOn && Rules.Flame());
-	if (bLaid) if (AHeroMap* M = AHeroMap::Get(GetWorld())) { for (int i = 0; i < 2; i++) M->Wake(i, Rules.Totems() && !Held[i] && FVector::Dist2D(TotAt[i], FBarrow::Statue(i)) < 60.f ? 1.f : 0.f, false); { float a[2]; for (int i = 0; i < 2; i++) { const float k = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(Ago(LiftT[i])/1.5f, 0.f, 1.f)); a[i] = (LiftUp >> i) & 1 ? k : 1.f - k; } M->Raise(a[0], a[1]); } M->Fell(Felled, Ago(FellT)); { static const bool bPn = FParse::Param(FCommandLine::Get(), TEXT("PenTest")); M->Pen(true, true); (void)bPn; } for (int i = 0; i < 2; i++) if (LiftT[i] != LiftWas[i]) { LiftWas[i] = LiftT[i]; if (Ago(LiftT[i]) < 1.f) M->Play(TEXT("LiftRun"), FBarrow::LiftAt(i), 1.f, i ? 1.f : .94f, 70.f); } }
-	if (bLaid && Seen != Shut) { if (AHeroMap* M = AHeroMap::Get(GetWorld())) for (int i = 0; i < 4; i++) if ((Seen ^ Shut) & (1 << i)) M->Set(i, (Shut >> i) & 1, false); Seen = Shut; }
+	const int32 Want = Stage != SOff && Rules.Many() && Area != 255 ? int32(Area) : -1; if (Want == Shown) return; Shown = Want; if (AHeroArena* A = AHeroArena::Get(GetWorld(), Want >= 0)) A->Show(Want);
 }
 void AHeroState::Off() { if (Stage != SOff) Go(SOff, 0.f); }
 void AHeroState::Begin(AHeroCharacter* P)
@@ -190,7 +185,7 @@ void AHeroState::Begin(AHeroCharacter* P)
 void AHeroState::Open() { Began = float(GetServerWorldTimeSeconds()); Stage = SReady; Lay(); static const int32 At_ = [] { int32 v = 0; FParse::Value(FCommandLine::Get(), TEXT("PointsAt="), v); return v; }(); Points[0] = Points[1] = At_; Round = 0; Won = 2; Next(); }
 void AHeroState::Again() { for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) { I->Downs = I->Outs = I->Dealt = I->Took = 0; }
 	// the podium moved everybody: back to the two sides
-	if (Rules[RMap] != 0) { TArray<AHeroCharacter*> Sd[2]; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed) Sd[I->Team ? 1 : 0].Add(*I); const int32 Most = FMath::Max(Sd[0].Num(), Sd[1].Num()); for (int s = 0; s < 2; s++) for (int32 k = 0; k < Sd[s].Num(); k++) { Sd[s][k]->Home = Seat(s, k, Most, Sd[s][k]->GetActorLocation().Z); Sd[s][k]->HomeYaw = s ? 180.f : 0.f; } }
+	{ TArray<AHeroCharacter*> Sd[2]; for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed) Sd[I->Team ? 1 : 0].Add(*I); const int32 Most = FMath::Max(Sd[0].Num(), Sd[1].Num()); for (int s = 0; s < 2; s++) for (int32 k = 0; k < Sd[s].Num(); k++) { Sd[s][k]->Home = Seat(s, k, Most, Sd[s][k]->GetActorLocation().Z); Sd[s][k]->HomeYaw = s ? 180.f : 0.f; } }
 	Open();
 }
 // everybody comes down out of the light again, whole, on his own side
@@ -198,18 +193,22 @@ void AHeroState::Next()
 {
 	Fresh(); Round++;
 	// another part of the map every round, all of them once before one comes back
-	if (Rules.Fenced()) { static const int32 Only = [] { int32 q = -1; FParse::Value(FCommandLine::Get(), TEXT("Area="), q); return q; }(); if (!Bag.Num()) { for (int32 i = 0; i < FBarrow::Parts; i++) Bag.Insert(i, FMath::RandRange(0, Bag.Num())); if (Bag.Last() == AreaWas) Bag.Swap(0, Bag.Num() - 1); } AreaWas = Only >= 0 ? Only : Bag.Pop(); Area = uint8(AreaWas); OverAt = float(GetServerWorldTimeSeconds()); FBarrow::Fence(Area, Ring()); UE_LOG(LogTemp, Display, TEXT("HERO round: %d is fought in %s"), Round, FBarrow::Part(Area).Name); } else Area = 255;
+	if (Rules.Many())
+	{
+		static const int32 Only = [] { int32 q = -1; FParse::Value(FCommandLine::Get(), TEXT("Area="), q); return q; }(), OnlyW = [] { int32 q = -1; FParse::Value(FCommandLine::Get(), TEXT("Way="), q); return q; }(); if (!Bag.Num()) { for (int32 i = 0; i < AHeroArena::Looks; i++) Bag.Insert(i, FMath::RandRange(0, Bag.Num())); if (Bag.Last() == AreaWas) Bag.Swap(0, Bag.Num() - 1); }
+		AreaWas = Only >= 0 ? Only : Bag.Pop(); Area = uint8(AHeroArena::Code(AreaWas, OnlyW >= 0 ? OnlyW : FMath::RandRange(0, AHeroArena::Ways - 2))); Lay(); UE_LOG(LogTemp, Display, TEXT("HERO round: %d is fought in %s, %d"), Round, AHeroArena::Name(Area), int32(Area));
+	} else Area = 255;
 	Seats(); for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) { AHeroCharacter* H = *I; if (H->bAway || H->bWait || H->bPosed) continue; if (H->Net()) H->MultiRise(H->Home, H->HomeYaw); else { H->PlaceAt(H->Home, H->HomeYaw); H->Rise(); if (AHeroFoe* F = Cast<AHeroFoe>(H)) F->Fresh(); } } Snatch(); Up_.Reset(); ReadyN = 0; Go(SReady, !Rules.Rounds() ? FMath::Min(3.4f, Rules.Gap()) : Round <= 1 ? FMath::Min(20.f, Rules.Gap()) : Rules.Gap());
 }
-void AHeroState::Podium(FVector& C, float& Yaw) { if (FBarrow::bOn) { C = FBarrow::W(-66, 3, 0); C.Z = FBarrow::Ground(C); Yaw = 90.f; } else { C = FVector(0, 0, 0); Yaw = 0.f; } }
+void AHeroState::Podium(FVector& C, float& Yaw) { if (FBarrow::bOn && !FBarrow::bFlat) { C = FBarrow::W(-66, 3, 0); C.Z = FBarrow::Ground(C); Yaw = 90.f; } else { C = FVector(0, 0, 0); Yaw = 0.f; } }
 // the match is over: the winners come down out of the light once more, side by side, in front of everybody; the others out of sight
 void AHeroState::Final()
 {
-	Lasted = float(GetServerWorldTimeSeconds()) - Began; for (int i = 0; i < 2; i++) { Held[i] = GrabBy[i] = nullptr; Grab[i] = 0.f; TotAt[i] = FBarrow::Statue(i); } OverAt = 0.f; Area = 255; FBarrow::Fence(-1, 0.f); FVector C; float Yw; Podium(C, Yw); const FVector F = FRotator(0, Yw, 0).Vector(), S(-F.Y, F.X, 0); TArray<AHeroCharacter*> In; int32 Lo = 0;
+	Lasted = float(GetServerWorldTimeSeconds()) - Began; for (int i = 0; i < 2; i++) { Held[i] = GrabBy[i] = nullptr; Grab[i] = 0.f; TotAt[i] = FBarrow::Statue(i); } OverAt = 0.f; Area = Rules.Many() && Area != 255 ? uint8(AHeroArena::Code(Area%AHeroArena::Looks, AHeroArena::Ways - 1)) : 255; Lay(); FVector C; float Yw; Podium(C, Yw); const FVector F = FRotator(0, Yw, 0).Vector(), S(-F.Y, F.X, 0); TArray<AHeroCharacter*> In; int32 Lo = 0;
 	for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed && (Won == 2 || (I->Team ? 1 : 0) == Won)) In.Add(*I); In.Sort([](const AHeroCharacter& a, const AHeroCharacter& b) { return a.Took*60.f + a.Downs*70.f + a.Dealt > b.Took*60.f + b.Downs*70.f + b.Dealt; });
 	auto Put = [&](AHeroCharacter* H, FVector P) { P.Z = H->GetActorLocation().Z; if (FBarrow::bOn) P.Z = FBarrow::Ground(P) + 94.; if (H->Net()) H->MultiRise(P, Yw); else { H->PlaceAt(P, Yw); H->Rise(); if (AHeroFoe* B = Cast<AHeroFoe>(H)) B->Fresh(); } };
 	for (int32 k = 0; k < In.Num(); k++) { const int32 j = k%5, r = k/5; const float x = ((j + 1)/2)*(j%2 ? -1.f : 1.f)*205.f, b = ((j + 1)/2)*48.f + r*230.f; Put(In[k], C + S*x - F*b); }
-	for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed && !In.Contains(*I)) Put(*I, C - F*(FBarrow::bOn ? -12500. : 5200.) + S*(Lo++*220. - 440.)); Go(SEnd, 0.f);
+	for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bPosed && !In.Contains(*I)) Put(*I, C - F*(FBarrow::bOn && !FBarrow::bFlat ? -12500. : 5200.) + S*(Lo++*220. - 440.)); Go(SEnd, 0.f);
 }
 // a round nobody wins gives both sides the point, so the match always moves on
 void AHeroState::End(uint8 W) { Won = W; if (W < 2) Points[W]++; else { Points[0]++; Points[1]++; } Go(SOver, 3.8f); }
@@ -233,7 +232,7 @@ void AHeroState::Tick(float Dt)
 	{
 		// -FenceTest: is anybody past the wall, inside a stone, or lost
 		static const bool bFt = FParse::Param(FCommandLine::Get(), TEXT("FenceTest")); if (bFt && FBarrow::Reg >= 0) { static int32 Lk = 0, Past = 0, Stone = 0, Over = 0; static double Deep = 0.; static float Sy = 5.f; static float Met = -1.f; static int32 Rw = 0; if (Rw != Round) { Rw = Round; Met = -1.f; } for (TActorIterator<AHeroCharacter> I(GetWorld()); I; ++I) if (!I->bAway && !I->bWait && !I->bDown) { const FVector P = I->GetActorLocation(); Lk++; if (I->TossT >= 0.f) { Over++; continue; } const double x = -FBarrow::Edge(P); Deep = FMath::Max(Deep, x); if (x > 90.) Past++; if (FBarrow::Solid(P) && P.Z < FBarrow::Ground(P) + 40.) Stone++; if (Met < 0.f && I->Health < 99.f) { Met = Ago(OverAt) - PourSecs; UE_LOG(LogTemp, Display, TEXT("HERO fence: first blow in %s after %.0f s"), FBarrow::Part(FBarrow::Reg).Name, Met); } } if ((Sy -= Dt) < 0.f) { Sy = 15.f; UE_LOG(LogTemp, Display, TEXT("HERO fence: %s ring %.0f, %d looks, past %d (deepest %.0f), in stone %d, lifted %d"), FBarrow::Part(FBarrow::Reg).Name, Ring(), Lk, Past, Deep, Stone, Over); } }
-		const bool bTime = Till > 0.f && N >= Till; if (FBarrow::bOn) Machines(Dt); if (Rules.Totems() && FBarrow::bOn) { const int32 Uq[2] = { In[0] ? Up[0] : 1, In[1] ? Up[1] : 1 }; Totems(Dt, Uq); } else if (Rules.Flame() && FBarrow::bOn) { const int32 Uq[2] = { In[0] ? Up[0] : 1, In[1] ? Up[1] : 1 }; Flames(Dt, Uq); }
+		const bool bTime = Till > 0.f && N >= Till; if (FBarrow::bOn && !FBarrow::bFlat) Machines(Dt); if (Rules.Totems() && FBarrow::bOn) { const int32 Uq[2] = { In[0] ? Up[0] : 1, In[1] ? Up[1] : 1 }; Totems(Dt, Uq); } else if (Rules.Flame() && FBarrow::bOn) { const int32 Uq[2] = { In[0] ? Up[0] : 1, In[1] ? Up[1] : 1 }; Flames(Dt, Uq); }
 		else if (Rules.Rounds())
 		{
 			// a breath after the last one falls, in case both go down together
